@@ -16,8 +16,11 @@ Onde ele roda muda o que significa "produção":
 > Atenção adicional: em serverless cada instância tem o próprio diretório
 > temporário. Com mais de uma instância ativa, cada uma enxerga um banco
 > diferente — o usuário criado em uma instância pode não existir na outra.
-> Use uma única instância (`maxConcurrency: 1`/uma réplica) ou um volume
-> compartilhado quando usar a Vercel.
+> Por isso o sistema define **`VINCULO_SESSION_SECRET`**: com esse segredo, a
+> sessão passa a viajar assinada dentro do cookie e é reconhecida por
+> qualquer instância, sem depender do banco (veja 4.3). Os dados de
+> demonstração também são inseridos automaticamente em cada instância, então
+> todas exibem o mesmo conteúdo de exemplo.
 
 ---
 
@@ -130,7 +133,9 @@ Variáveis de ambiente no painel do projeto:
 |---|---|---|
 | `VINCULO_ADMIN_EMAIL` | sim (1ª implantação) | E-mail do usuário inicial, criado quando o banco está vazio |
 | `VINCULO_ADMIN_SENHA` | sim (1ª implantação) | Senha do usuário inicial (mínimo de 8 caracteres) |
+| `VINCULO_SESSION_SECRET` | **sim** | Segredo que assina o cookie de sessão (veja 4.3) |
 | `VINCULO_DB_PATH` | **não** | Caminho do banco. Sem ela, o sistema usa `/tmp` (efêmero) |
+| `VINCULO_SEMEAR_DEMO` | opcional | `true` insere os dados de demonstração mesmo fora do modo efêmero |
 | `NEXT_PUBLIC_VINCULO_EXIBIR_DEMO` | opcional | `true` exibe as credenciais de demonstração na tela de login |
 
 > **Atenção ao `VINCULO_DB_PATH` na Vercel.** Um caminho **relativo** (como
@@ -179,6 +184,49 @@ Para manter os dados entre deploys são necessárias duas coisas:
 Sem o volume, apague `VINCULO_DB_PATH` e aceite o modo efêmero — o sistema
 avisa na tela.
 
+### 4.3 Sessão em serverless (`VINCULO_SESSION_SECRET`)
+
+Em serverless cada instância roda com o **próprio** `/tmp`. Se a sessão
+fosse guardada no banco (tabela `sessoes`), ela existiria apenas na instância
+que autenticou a pessoa: no primeiro acesso que caísse em outra instância, o
+cookie não seria encontrado e a pessoa voltaria para a tela de login — com a
+senha correta, sem nenhuma mensagem de erro.
+
+Para evitar isso, defina `VINCULO_SESSION_SECRET`:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Com esse segredo, a sessão passa a ser **assinada dentro do cookie**
+(HMAC-SHA256): qualquer instância valida a assinatura e reconhece a pessoa
+sem consultar o banco. O banco continua sendo a fonte de verdade quando o
+usuário existe nele — mudança de papel e desativação passam a valer na hora.
+
+Sem a variável, o sistema volta ao comportamento antigo (sessão no banco),
+que é o correto para a máquina da instituição, onde existe um único banco.
+
+### 4.4 Dados de demonstração
+
+Quando o banco nasce vazio em armazenamento efêmero, o sistema insere
+automaticamente o conjunto de dados fictícios de demonstração (12 atendidos,
+246 atendimentos, agenda, finanças, estoque, comunicações e indicadores), para
+que a apresentação não mostre um sistema vazio.
+
+As contas de demonstração recebem a **mesma senha** de `VINCULO_ADMIN_SENHA`:
+
+| E-mail | Papel |
+|---|---|
+| `direcao@apae.pr` | direção (acesso total) |
+| `secretaria@apae.pr` | secretaria |
+| `pedagogico@apae.pr` | pedagógico |
+| `saude@apae.pr` | saúde |
+| `familia@apae.pr` | família |
+| `doador@apae.pr` | doador |
+
+Em armazenamento persistente (máquina da instituição) a semeadura automática
+**não** acontece — use `pnpm db:seed` quando quiser os dados de exemplo.
+
 ---
 
 ## 5. Variáveis de ambiente
@@ -188,6 +236,8 @@ avisa na tela.
 | `VINCULO_DB_PATH` | `data/vinculo.db` (implícito) | Caminho do arquivo do banco. Relativo = a partir da raiz do projeto; absoluto = usado como está |
 | `VINCULO_ADMIN_EMAIL` | — | E-mail do usuário inicial (usado só quando o banco está vazio) |
 | `VINCULO_ADMIN_SENHA` | — | Senha do usuário inicial (mínimo de 8 caracteres) |
+| `VINCULO_SESSION_SECRET` | — | Assina o cookie de sessão. **Obrigatório em serverless com mais de uma instância** |
+| `VINCULO_SEMEAR_DEMO` | automático | `true`/`false` controla a semeadura dos dados de demonstração |
 | `VINCULO_SENHA_SEED` | `vinculo@2026` em desenvolvimento | Senha usada pelo script `db:seed` |
 | `NEXT_PUBLIC_VINCULO_EXIBIR_DEMO` | `true` em desenvolvimento | Exibe as credenciais de demonstração na tela de login |
 | `NODE_ENV` | `production` | Define cookies `secure` e a Content-Security-Policy |
@@ -213,6 +263,8 @@ exibe o alerta de armazenamento efêmero. O endpoint `/api/health` mostra em
 | Sintoma | Causa provável | O que fazer |
 |---|---|---|
 | `ENOENT: ... mkdir '/var/task/data'` | `VINCULO_DB_PATH` relativo na Vercel (diretório somente leitura) | Apague a variável: o sistema cai para `/tmp` sozinho. Só use caminho absoluto com volume montado |
+| Entra e volta para a tela de login | Sessão guardada no banco e a requisição caiu em outra instância | Defina `VINCULO_SESSION_SECRET` (veja 4.3) |
+| Sistema aparece vazio na Vercel | Banco efêmero sem os dados de demonstração | A semeadura automática resolve; confira se `VINCULO_ADMIN_SENHA` está definida |
 | Tela branca no login | Schema não aplicado | Acesse `/api/health` e confira `acessivel` |
 | Ninguém consegue entrar | Banco sem usuários | Defina `VINCULO_ADMIN_EMAIL`/`VINCULO_ADMIN_SENHA` e recarregue o login |
 | Erro de permissão em ação | RBAC aplicado (novo) | Verifique o papel da pessoa em Configurações |

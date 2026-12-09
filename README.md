@@ -215,10 +215,10 @@ vinculo/
     │   ├── comuns/          # cabeçalho, KPIs, gráficos, acesso negado
     │   └── auth/            # formulário de login
     └── lib/
-        ├── db/              # client + schema + bootstrap do usuário inicial
+        ├── db/              # client + schema + dados de demonstração + bootstrap do usuário inicial
         ├── consultas/       # leituras por módulo
         ├── acoes/           # Server Actions (com autorização no servidor)
-        ├── auth/            # sessão, senhas e autorização
+        ├── auth/            # sessão (com e sem estado), senhas e autorização
         ├── env.ts           # variáveis de ambiente centralizadas
         ├── rate-limit.ts    # proteção contra força bruta no login
         ├── rbac.ts          # matriz de permissões

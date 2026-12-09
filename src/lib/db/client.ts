@@ -2,7 +2,9 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { SCHEMA_SQL } from "./schema";
-import { DB_PATH as DB_PATH_CONFIGURADO } from "@/lib/env";
+import { semearBaseDemonstracao } from "./demo";
+import { DB_PATH as DB_PATH_CONFIGURADO, ADMIN_INICIAL_SENHA, SEMEAR_DEMO } from "@/lib/env";
+import { gerarHashSenha } from "@/lib/auth/senha";
 import { resolverCandidatos, type CandidatoBanco, type OrigemBanco } from "./caminho";
 
 /**
@@ -107,6 +109,44 @@ export function abrirBanco(
 }
 
 /**
+ * Semeia os dados de demonstracao quando o banco nasce vazio.
+ *
+ * Regra: em armazenamento efemero (serverless) o banco e recriado a cada
+ * deploy, e sem os dados de demonstracao a apresentacao mostraria um sistema
+ * vazio. `VINCULO_SEMEAR_DEMO=true`|`false` força ou impede a semeadura; sem
+ * a variavel, ela acontece apenas quando o armazenamento e efemero.
+ *
+ * Os usuarios de demonstracao recebem a mesma senha do usuario inicial
+ * (`VINCULO_ADMIN_SENHA`), para que a equipe entre sem precisar de outra
+ * credencial.
+ */
+function semearDemoSeAplicavel(): void {
+  try {
+    const regra = SEMEAR_DEMO;
+    const permitido = regra === "true" ? true : regra === "false" ? false : dbEhEfemero();
+    if (!permitido) return;
+
+    const senha = ADMIN_INICIAL_SENHA;
+    if (!senha || senha.length < 8) return;
+
+    const existentes = queryOne<{ n: number }>("SELECT COUNT(*) AS n FROM atendidos")?.n ?? 0;
+    if (existentes > 0) return;
+
+    const resumo = semearBaseDemonstracao(run, gerarHashSenha(senha));
+    console.warn(
+      `[vinculo] Dados de demonstracao inseridos: ${resumo.atendidos} atendidos, ` +
+        `${resumo.atendimentos} atendimentos, ${resumo.usuarios} usuarios.`,
+    );
+  } catch (erro) {
+    console.warn(
+      `[vinculo] Nao foi possivel semear os dados de demonstracao: ${
+        erro instanceof Error ? erro.message : "erro desconhecido"
+      }`,
+    );
+  }
+}
+
+/**
  * Devolve a conexao aberta, abrindo-a no primeiro uso.
  *
  * Fica em `globalThis` para sobreviver ao hot-reload do Next.js em
@@ -129,6 +169,9 @@ function conexao(): DatabaseSync {
   } else {
     console.warn(`[vinculo] Banco aberto em ${candidato.caminho} (${candidato.origem}).`);
   }
+
+  // A semeadura usa `run()`, que passa pela conexao ja registrada acima.
+  semearDemoSeAplicavel();
 
   return db;
 }

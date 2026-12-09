@@ -76,7 +76,7 @@ export async function POST(request: Request) {
   manutencaoPeriodica();
 
   const { token, expiraEm } = criarSessao(
-    usuario.id,
+    usuario,
     request.headers.get("user-agent") ?? undefined,
   );
   await definirCookieSessao(token, expiraEm);

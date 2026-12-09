@@ -33,6 +33,37 @@ export const ADMIN_INICIAL_EMAIL = process.env.VINCULO_ADMIN_EMAIL ?? "";
 export const ADMIN_INICIAL_SENHA = process.env.VINCULO_ADMIN_SENHA ?? "";
 
 /**
+ * Segredo compartilhado entre as instancias do servidor.
+ *
+ * Assina a sessao sem estado (cookie com os dados da pessoa, assinado por
+ * HMAC). Sem esse segredo, a sessao fica guardada no banco — o que funciona
+ * em uma maquina unica, mas quebra em serverless com varias instancias: cada
+ * uma tem seu proprio banco e a pessoa e devolvida para a tela de login.
+ *
+ * Use um valor aleatorio de 32 caracteres ou mais. Gere com:
+ * `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+ */
+export const SEGREDO_SESSAO = process.env.VINCULO_SESSION_SECRET?.trim() ?? "";
+
+/**
+ * Senha dos usuarios de demonstracao criados pela semeadura automatica.
+ *
+ * Em desenvolvimento vale `vinculo@2026`; em producao precisa vir do
+ * ambiente (`VINCULO_SENHA_SEED`).
+ */
+export const SENHA_SEED = process.env.VINCULO_SENHA_SEED?.trim() ?? "";
+
+/**
+ * Controle da semeadura automatica dos dados de demonstracao.
+ *
+ * - `true`: semeia sempre que o banco estiver sem os dados de demonstracao;
+ * - `false`: nunca semeia;
+ * - ausente (padrao): semeia apenas quando o armazenamento e efemero
+ *   (serverless), onde o banco e recriado a cada deploy.
+ */
+export const SEMEAR_DEMO = (process.env.VINCULO_SEMEAR_DEMO ?? "").trim().toLowerCase();
+
+/**
  * Exibe as credenciais de demonstracao na tela de login.
  *
  * Em producao ficam ocultas por padrao (a tela fica publica na internet);

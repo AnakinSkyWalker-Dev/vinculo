@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { db, queryOne, run, now } from "@/lib/db/client";
 import { papelPermite, type Papel, type Permissao } from "@/lib/rbac";
 import { gerarToken, gerarHashSenha, hashToken, verificarSenha } from "./senha";
+import { assinarSessao, ehTokenSessaoSemEstado, verificarSessao } from "./sessao";
+import { SEGREDO_SESSAO } from "@/lib/env";
 
 export { gerarHashSenha, verificarSenha } from "./senha";
 
@@ -22,15 +24,45 @@ export interface Usuario {
 /* Sessões                                                                     */
 /* -------------------------------------------------------------------------- */
 
-export function criarSessao(usuarioId: number, userAgent?: string): { token: string; expiraEm: string } {
-  const token = gerarToken();
+/**
+ * Cria a sessao da pessoa e devolve o valor do cookie.
+ *
+ * Ha dois modos, escolhidos pela existencia de `VINCULO_SESSION_SECRET`:
+ *
+ * 1. **Sem estado** (com o segredo): o cookie carrega a identidade assinada
+ *    por HMAC. Qualquer instancia do servidor valida a assinatura e reconhece
+ *    a pessoa — essencial em serverless, onde cada instancia tem seu proprio
+ *    banco temporario.
+ * 2. **No banco** (sem o segredo): o cookie e um token opaco guardado na
+ *    tabela `sessoes`. Funciona em uma maquina unica, onde ha um unico banco.
+ */
+export function criarSessao(
+  usuario: Usuario,
+  userAgent?: string,
+): { token: string; expiraEm: string } {
   const expiraEm = new Date(Date.now() + SESSAO_DIAS * 24 * 60 * 60 * 1000).toISOString();
+
+  if (SEGREDO_SESSAO) {
+    const token = assinarSessao(
+      {
+        uid: usuario.id,
+        nome: usuario.nome,
+        email: usuario.email,
+        papel: usuario.papel,
+        exp: Math.floor(new Date(expiraEm).getTime() / 1000),
+      },
+      SEGREDO_SESSAO,
+    );
+    return { token, expiraEm };
+  }
+
+  const token = gerarToken();
 
   run(
     `INSERT INTO sessoes (id, usuario_id, token_hash, expira_em, user_agent, criado_em)
      VALUES (?, ?, ?, ?, ?, ?)`,
     hashToken(token),
-    usuarioId,
+    usuario.id,
     hashToken(token),
     expiraEm,
     userAgent?.slice(0, 255) ?? null,
@@ -44,7 +76,14 @@ export async function destruirSessao(): Promise<void> {
   const store = await cookies();
   const token = store.get(COOKIE_NAME)?.value;
   if (token) {
-    run("DELETE FROM sessoes WHERE token_hash = ?", hashToken(token));
+    // Sessao sem estado nao tem registro no banco: basta apagar o cookie.
+    if (!ehTokenSessaoSemEstado(token)) {
+      try {
+        run("DELETE FROM sessoes WHERE token_hash = ?", hashToken(token));
+      } catch {
+        // Sem banco nao ha o que apagar: o cookie Some de qualquer forma.
+      }
+    }
     store.delete(COOKIE_NAME);
   }
 }
@@ -103,11 +142,55 @@ export function autenticar(email: string, senha: string): Usuario | null {
   };
 }
 
+/**
+ * Le o usuario no banco local, exigindo que o e-mail tambem corresponda.
+ *
+ * O e-mail na comparacao evita que um identificador reaproveitado em outra
+ * instancia (onde os usuarios sao criados na mesma ordem) atribua a sessao a
+ * uma pessoa diferente.
+ */
+function usuarioLocal(uid: number, email: string): Usuario | null {
+  try {
+    return (
+      queryOne<Usuario>(
+        "SELECT id, nome, email, papel, telefone, ativo FROM usuarios WHERE id = ? AND email = ? AND ativo = 1",
+        uid,
+        email,
+      ) ?? null
+    );
+  } catch {
+    // Banco indisponivel: quem decide e o cookie assinado.
+    return null;
+  }
+}
+
 /** Recupera o usuario da requisição atual, ou null se nao houver sessao valida. */
 export async function usuarioAtual(): Promise<Usuario | null> {
   const store = await cookies();
   const token = store.get(COOKIE_NAME)?.value;
   if (!token) return null;
+
+  // Sessao sem estado: o cookie carrega a identidade, assinada por HMAC.
+  // Funciona em qualquer instancia, mesmo com bancos temporarios separados.
+  if (SEGREDO_SESSAO && ehTokenSessaoSemEstado(token)) {
+    const payload = verificarSessao(token, SEGREDO_SESSAO);
+    if (!payload) return null;
+
+    // O banco local continua sendo a fonte de verdade quando o registro
+    // existe: mudanca de papel e desativacao passam a valer na hora.
+    const local = usuarioLocal(payload.uid, payload.email);
+    if (local) return local;
+
+    // Outra instancia, que ainda nao tem esse usuario: vale o cookie assinado.
+    return {
+      id: payload.uid,
+      nome: payload.nome,
+      email: payload.email,
+      papel: payload.papel as Papel,
+      telefone: null,
+      ativo: 1,
+    };
+  }
 
   const sessao = queryOne<{ usuario_id: number; expira_em: string }>(
     "SELECT usuario_id, expira_em FROM sessoes WHERE token_hash = ?",
