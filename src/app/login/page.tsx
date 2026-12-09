@@ -15,7 +15,7 @@ export default async function PaginaLogin() {
   // definidas, o primeiro acesso ja cria a conta.
   let semUsuarios = false;
   try {
-    semUsuarios = totalUsuarios() === 0;
+    semUsuarios = (await totalUsuarios()) === 0;
   } catch {
     semUsuarios = false;
   }

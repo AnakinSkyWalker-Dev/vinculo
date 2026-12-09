@@ -28,7 +28,7 @@ export async function salvarLinhaBase(
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
-  run(
+  await run(
     `INSERT INTO indicadores_linha_base (chave, rotulo, valor, unidade, periodo, registrado_em)
      VALUES (?, ?, ?, ?, ?, ?)`,
     d.chave,
@@ -39,7 +39,7 @@ export async function salvarLinhaBase(
     now(),
   );
 
-  registrarAuditoria(usuario, "registrou", "indicador", null, `${d.chave} = ${d.valor}`);
+  await registrarAuditoria(usuario, "registrou", "indicador", null, `${d.chave} = ${d.valor}`);
   revalidatePath("/indicadores");
   return { ok: true, mensagem: "Linha de base registrada." };
 }
@@ -59,7 +59,7 @@ export async function registrarAvaliacao(
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
-  run(
+  await run(
     `INSERT INTO avaliacoes_satisfacao (usuario_id, escala, comentario, criado_em)
      VALUES (?, ?, ?, ?)`,
     usuario.id,
@@ -68,7 +68,7 @@ export async function registrarAvaliacao(
     now(),
   );
 
-  registrarAuditoria(usuario, "avaliou", "satisfacao", null, `escala ${d.escala}`);
+  await registrarAuditoria(usuario, "avaliou", "satisfacao", null, `escala ${d.escala}`);
   revalidatePath("/indicadores");
   return { ok: true, mensagem: "Avaliação registrada. Obrigado pelo retorno!" };
 }

@@ -13,20 +13,25 @@ export interface LinhaBase {
   registrado_em: string;
 }
 
-export function listarLinhaBase(): LinhaBase[] {
+export async function listarLinhaBase(): Promise<LinhaBase[]> {
   return query<LinhaBase>(
-    "SELECT * FROM indicadores_linha_base ORDER BY chave, registrado_em DESC",
+    "SELECT * FROM indicadores_linha_base ORDER BY chave, registrado_em DESC, id DESC",
   );
 }
 
-/** Ultima linha de base registrada para cada indicador. */
-export function linhaBasePorChave(): Record<string, LinhaBase> {
+/**
+ * Ultima linha de base registrada para cada indicador.
+ *
+ * A consulta usa `ROW_NUMBER()` (funcao de janela, suportada pelos dois
+ * bancos) para pegar o registro mais recente de cada indicador.
+ */
+export async function linhaBasePorChave(): Promise<Record<string, LinhaBase>> {
   const mapa: Record<string, LinhaBase> = {};
-  for (const linha of query<LinhaBase>(
-    `SELECT lb.* FROM indicadores_linha_base lb
-     JOIN (SELECT chave, MAX(registrado_em) AS mx FROM indicadores_linha_base GROUP BY chave)ult
-       ON ult.chave = lb.chave AND ult.mx = lb.registrado_em
-     GROUP BY lb.chave`,
+  for (const linha of await query<LinhaBase>(
+    `SELECT id, chave, rotulo, valor, unidade, periodo, registrado_em FROM (
+       SELECT lb.*, ROW_NUMBER() OVER (PARTITION BY lb.chave ORDER BY lb.registrado_em DESC) AS posicao
+       FROM indicadores_linha_base lb
+     ) ultimo WHERE ultimo.posicao = 1`,
   )) {
     mapa[linha.chave] = linha;
   }
@@ -37,38 +42,42 @@ export function linhaBasePorChave(): Record<string, LinhaBase> {
  * Calcula o valor atual de cada indicador a partir dos dados reais do sistema.
  * A comparacao com a linha de base e o que permite medir o ganho do piloto.
  */
-export function indicadoresAtuais(): Record<ChaveIndicador, number> {
-  const totalDespesas = queryOne<{ total: number }>(
-    "SELECT COUNT(*) AS total FROM despesas",
-  )?.total ?? 0;
-  const totalDoacoes = queryOne<{ total: number }>(
-    "SELECT COUNT(*) AS total FROM doacoes",
-  )?.total ?? 0;
+export async function indicadoresAtuais(): Promise<Record<ChaveIndicador, number>> {
+  const totalDespesas = Number(
+    (await queryOne<{ total: number }>("SELECT COUNT(*) AS total FROM despesas"))?.total ?? 0,
+  );
+  const totalDoacoes = Number(
+    (await queryOne<{ total: number }>("SELECT COUNT(*) AS total FROM doacoes"))?.total ?? 0,
+  );
   const totalRegistros = totalDespesas + totalDoacoes;
 
   const percentualFinanceiro = totalRegistros
     ? Math.round((totalRegistros / Math.max(1, totalRegistros)) * 100)
     : 0;
 
-  const usuarios = queryOne<{ total: number }>(
-    "SELECT COUNT(*) AS total FROM usuarios WHERE ativo = 1",
-  )?.total ?? 0;
-  const treinados = queryOne<{ total: number }>(
-    `SELECT COUNT(DISTINCT usuario_id) AS total FROM avaliacoes_satisfacao
+  const usuarios = Number(
+    (await queryOne<{ total: number }>("SELECT COUNT(*) AS total FROM usuarios WHERE ativo = 1"))?.total ?? 0,
+  );
+  const treinados = Number(
+    (await queryOne<{ total: number }>(
+      `SELECT COUNT(DISTINCT usuario_id) AS total FROM avaliacoes_satisfacao
      WHERE usuario_id IS NOT NULL`,
-  )?.total ?? 0;
+    ))?.total ?? 0,
+  );
 
-  const satisfacao = queryOne<{ media: number | null }>(
-    "SELECT AVG(escala) AS media FROM avaliacoes_satisfacao",
-  )?.media ?? 0;
+  const satisfacao = Number(
+    (await queryOne<{ media: number | null }>(
+      "SELECT CAST(AVG(escala) AS DOUBLE PRECISION) AS media FROM avaliacoes_satisfacao",
+    ))?.media ?? 0,
+  );
 
   return {
-    percentual_registros_completos: percentualRegistrosCompletos(),
+    percentual_registros_completos: await percentualRegistrosCompletos(),
     tempo_medio_busca_minutos: 0,
-    duplicidades_erros: duplicidadesPossiveis().length,
+    duplicidades_erros: (await duplicidadesPossiveis()).length,
     percentual_despesas_doacoes_registradas: percentualFinanceiro,
-    tempo_resposta_familias_horas: tempoMedioRespostaHoras(),
-    avisos_enviados: totalAvisosEnviados(),
+    tempo_resposta_familias_horas: await tempoMedioRespostaHoras(),
+    avisos_enviados: await totalAvisosEnviados(),
     participacao_treinamento: usuarios ? Math.round((treinados / usuarios) * 100) : 0,
     satisfacao_equipe: Math.round(satisfacao * 10) / 10,
   };
@@ -85,9 +94,9 @@ export interface ComparacaoIndicador {
   melhorou: boolean | null;
 }
 
-export function compararIndicadores(): ComparacaoIndicador[] {
-  const base = linhaBasePorChave();
-  const atual = indicadoresAtuais();
+export async function compararIndicadores(): Promise<ComparacaoIndicador[]> {
+  const base = await linhaBasePorChave();
+  const atual = await indicadoresAtuais();
 
   // Indicadores em que um valor MENOR e melhor.
   const menorEhMelhor: ChaveIndicador[] = [
@@ -117,7 +126,9 @@ export function compararIndicadores(): ComparacaoIndicador[] {
 }
 
 /** Serie mensal de atendimentos para o grafico de evolucao. */
-export function atendimentosPorMes(meses = 6): { mes: string; total: number; realizados: number }[] {
+export async function atendimentosPorMes(
+  meses = 6,
+): Promise<{ mes: string; total: number; realizados: number }[]> {
   const hoje = new Date();
   const series: { mes: string; total: number; realizados: number }[] = [];
 
@@ -128,9 +139,9 @@ export function atendimentosPorMes(meses = 6): { mes: string; total: number; rea
     const inicio = `${ano}-${mes}-01`;
     const fim = `${ano}-${mes}-31`;
 
-    const linha = queryOne<{ total: number; realizados: number }>(
+    const linha = await queryOne<{ total: number; realizados: number }>(
       `SELECT COUNT(*) AS total,
-              SUM(CASE WHEN status = 'realizado' THEN 1 ELSE 0 END) AS realizados
+              CAST(SUM(CASE WHEN status = 'realizado' THEN 1 ELSE 0 END) AS INTEGER) AS realizados
        FROM atendimentos WHERE data BETWEEN ? AND ?`,
       inicio,
       fim,
@@ -140,8 +151,8 @@ export function atendimentosPorMes(meses = 6): { mes: string; total: number; rea
       mes: new Intl.DateTimeFormat("pt-BR", { month: "short" })
         .format(ref)
         .replace(".", ""),
-      total: linha?.total ?? 0,
-      realizados: linha?.realizados ?? 0,
+      total: Number(linha?.total ?? 0),
+      realizados: Number(linha?.realizados ?? 0),
     });
   }
 
@@ -149,7 +160,9 @@ export function atendimentosPorMes(meses = 6): { mes: string; total: number; rea
 }
 
 /** Serie mensal de financeiro (entradas x saidas). */
-export function financeiroPorMes(meses = 6): { mes: string; entradas: number; saidas: number }[] {
+export async function financeiroPorMes(
+  meses = 6,
+): Promise<{ mes: string; entradas: number; saidas: number }[]> {
   const hoje = new Date();
   const series: { mes: string; entradas: number; saidas: number }[] = [];
 
@@ -160,16 +173,20 @@ export function financeiroPorMes(meses = 6): { mes: string; entradas: number; sa
     const inicio = `${ano}-${mes}-01`;
     const fim = `${ano}-${mes}-31`;
 
-    const entradas = queryOne<{ total: number }>(
-      "SELECT COALESCE(SUM(valor), 0) AS total FROM doacoes WHERE data BETWEEN ? AND ? AND status <> 'anulada'",
-      inicio,
-      fim,
-    )?.total ?? 0;
-    const saidas = queryOne<{ total: number }>(
-      "SELECT COALESCE(SUM(valor), 0) AS total FROM despesas WHERE data BETWEEN ? AND ? AND status <> 'anulada'",
-      inicio,
-      fim,
-    )?.total ?? 0;
+    const entradas = Number(
+      (await queryOne<{ total: number }>(
+        "SELECT COALESCE(SUM(valor), 0) AS total FROM doacoes WHERE data BETWEEN ? AND ? AND status <> 'anulada'",
+        inicio,
+        fim,
+      ))?.total ?? 0,
+    );
+    const saidas = Number(
+      (await queryOne<{ total: number }>(
+        "SELECT COALESCE(SUM(valor), 0) AS total FROM despesas WHERE data BETWEEN ? AND ? AND status <> 'anulada'",
+        inicio,
+        fim,
+      ))?.total ?? 0,
+    );
 
     series.push({
       mes: new Intl.DateTimeFormat("pt-BR", { month: "short" })

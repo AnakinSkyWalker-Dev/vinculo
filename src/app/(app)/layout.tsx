@@ -5,6 +5,7 @@ import { EstruturaApp } from "@/components/layout/estrutura-app";
 
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const usuario = await exigirUsuario();
+  const efemero = await dbEhEfemero();
 
   return (
     <EstruturaApp
@@ -14,7 +15,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
         email: usuario.email,
         papelRotulo: PAPEL_ROTULO[usuario.papel],
       }}
-      ambienteEfemero={dbEhEfemero()}
+      ambienteEfemero={efemero}
     >
       {children}
     </EstruturaApp>

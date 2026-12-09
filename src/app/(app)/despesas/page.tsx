@@ -83,10 +83,10 @@ export default async function PaginaDespesas({
   const fim = dataFim || DATA_MAX;
   const periodoAtivo = Boolean(dataInicio || dataFim);
 
-  const despesas = listarDespesas({ categoria, status, dataInicio, dataFim, busca: q });
-  const totais = totaisDespesas(inicio, fim);
-  const saldo = saldoPeriodo(inicio, fim);
-  const porCategoria = despesasPorCategoria(inicio, fim);
+  const despesas = await listarDespesas({ categoria, status, dataInicio, dataFim, busca: q });
+  const totais = await totaisDespesas(inicio, fim);
+  const saldo = await saldoPeriodo(inicio, fim);
+  const porCategoria = await despesasPorCategoria(inicio, fim);
 
   const dadosGrafico = porCategoria.map((item) => ({
     rotulo: ROTULO_CATEGORIA[item.categoria] ?? item.categoria,

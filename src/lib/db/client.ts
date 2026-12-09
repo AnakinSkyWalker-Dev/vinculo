@@ -1,124 +1,57 @@
-import { DatabaseSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
-import path from "node:path";
-import { SCHEMA_SQL } from "./schema";
-import { DB_PATH as DB_PATH_CONFIGURADO } from "@/lib/env";
+import { DATABASE_URL, DB_PATH } from "@/lib/env";
+import { BancoSqlite, abrirBanco } from "./sqlite";
+import { BancoPostgres } from "./postgres";
+import { criarExecutorNeon } from "./neon";
 import { resolverCandidatos, type CandidatoBanco, type OrigemBanco } from "./caminho";
+import type { Banco, DriverBanco, ResultadoExecucao } from "./banco";
 
 /**
- * Camada de persistencia sobre o SQLite embutido do Node (node:sqlite).
+ * Fachada da camada de dados.
  *
- * Escolha de projeto: `node:sqlite` evita dependencias nativas (sem compilacao,
- * sem binaryarios) e permite rodar a APAE em um unico computador com custo
- * zero de servidor, coerente com a limitacao financeira apontada no
- * relatorio. O arquivo do banco e um unico arquivo, facil de copiar para
- * backup seguro.
+ * O sistema tem dois bancos e uma unica porta de entrada:
  *
- * Sobre o armazenamento: o banco vive em um arquivo. Em uma maquina da
- * instituicao (producao real) ele fica em `data/vinculo.db`, no mesmo disco
- * do sistema. Em plataformas serverless (Vercel) o diretorio do projeto e
- * somente leitura e nao ha disco persistente, entao o sistema cai
- * automaticamente para o diretorio temporario (`/tmp`) e sinaliza o modo
- * efemero — os dados nao sobrevivem a um novo deploy. Para producao com
- * dados persistentes na Vercel, aponte `VINCULO_DB_PATH` para um volume
- * montado ou adote um banco gerenciado.
+ * - com `DATABASE_URL` no ambiente, o sistema usa **PostgreSQL** (Neon),
+ *   que e o modo de producao hospedada;
+ * - sem ela, o sistema usa o **SQLite** da maquina da instituicao, um
+ *   arquivo unico, sem servidor e offline por natureza.
  *
- * Regra de ouro desta camada: **um caminho de banco invalido nunca derruba o
- * sistema**. A conexao e resolvida por uma cadeia de candidatos (caminho
- * configurado -> `data/` -> temporario) e so o primeiro que abrir de verdade
- * e usado. A conexao tambem eLazy: o modulo pode ser importado sem tocar no
- * disco, de modo que login, pagina de erro e health check continuem
- * respondendo mesmo se o banco estiver indisponivel.
+ * A escolha acontece na primeira consulta e vale para toda a vida do
+ * processo. O codigo de negocio apenas chama `query`, `queryOne`, `run` e
+ * `transaction` — e nao sabe (nem precisa saber) qual banco esta em uso.
+ *
+ * Todas as funcoes sao assincronas: o PostgreSQL e acessado pela rede e o
+ * contrato precisa ser o mesmo nos dois bancos.
  */
 
-type GlobalWithDb = typeof globalThis & {
-  __vinculoDb?: DatabaseSync;
+type GlobalComBanco = typeof globalThis & {
+  __vinculoBanco?: Banco;
   __vinculoCandidato?: CandidatoBanco;
-  __vinculoProfundidadeTransacao?: number;
 };
 
+/** Banco injetado manualmente (usado pelos testes). */
+let bancoInjetado: Banco | null = null;
+
+/** Abertura em andamento, para nao abrir duas conexoes ao mesmo tempo. */
+let aberturaEmAndamento: Promise<Banco> | null = null;
+
 /**
- * Abre um candidato: garante o diretorio, abre o arquivo, aplica os pragmas e
- * cria o esquema.
+ * Cria o banco conforme o ambiente.
  *
- * Qualquer falha aqui (diretorio somente leitura, caminho invalido, arquivo
- * corrompido) e capturada por quem chama, que tenta o proximo candidato.
+ * A criacao do esquema no PostgreSQL pode falhar (credencial invalida,
+ * rede instavel). A falha e propagada para quem chamou a consulta: assim o
+ * health check responde "banco indisponivel" e a tela de login mostra o
+ * erro, em vez de derrubar o sistema inteiro.
  */
-export function abrirCandidato(candidato: CandidatoBanco): DatabaseSync {
-  mkdirSync(path.dirname(candidato.caminho), { recursive: true });
-
-  const db = new DatabaseSync(candidato.caminho);
-
-  try {
-    // WAL: leituras nao bloqueiam escritas (essencial com varios usuarios).
-    // Alguns sistemas de arquivos (rede, tmpfs restrito) nao aceitam WAL; nesse
-    // caso o modo TRUNCATE mantem o sistema funcionando.
-    try {
-      db.exec("PRAGMA journal_mode = WAL;");
-    } catch {
-      db.exec("PRAGMA journal_mode = TRUNCATE;");
-    }
-
-    db.exec("PRAGMA foreign_keys = ON;");
-    db.exec("PRAGMA busy_timeout = 5000;");
-
-    // O esquema e idempotente (CREATE TABLE IF NOT EXISTS) e o SQL vem embutido
-    // no pacote de producao, sem depender de arquivo em disco.
-    db.exec(SCHEMA_SQL);
-  } catch (erro) {
-    try {
-      db.close();
-    } catch {
-      // Ignora: a falha original e a que importa.
-    }
-    throw erro;
+async function criarBanco(): Promise<Banco> {
+  if (DATABASE_URL) {
+    const postgres = new BancoPostgres(criarExecutorNeon(DATABASE_URL));
+    await postgres.inicializar();
+    console.warn("[vinculo] Banco PostgreSQL (Neon) conectado.");
+    return postgres;
   }
 
-  return db;
-}
-
-/**
- * Abre o banco usando o primeiro caminho utilizavel da cadeia de candidatos.
- *
- * Em caso de falha total, a mensagem lista **todas** as tentativas — assim
- * ninguem precisa adivinhar qual caminho falhou e por que.
- */
-export function abrirBanco(
-  candidatos: CandidatoBanco[] = resolverCandidatos({ dbPath: DB_PATH_CONFIGURADO }),
-): { db: DatabaseSync; candidato: CandidatoBanco } {
-  const falhas: string[] = [];
-
-  for (const candidato of candidatos) {
-    try {
-      const db = abrirCandidato(candidato);
-      return { db, candidato };
-    } catch (erro) {
-      falhas.push(
-        `${candidato.descricao} -> ${erro instanceof Error ? erro.message : "erro desconhecido"}`,
-      );
-    }
-  }
-
-  throw new Error(
-    "Nao foi possivel abrir o banco de dados em nenhum caminho disponivel. " +
-      `Tentativas: ${falhas.join(" | ")}. ` +
-      "Verifique as permissoes de escrita ou defina VINCULO_DB_PATH para um caminho gravavel.",
-  );
-}
-
-/**
- * Devolve a conexao aberta, abrindo-a no primeiro uso.
- *
- * Fica em `globalThis` para sobreviver ao hot-reload do Next.js em
- * desenvolvimento e para reaproveitar a mesma conexao dentro de uma instancia
- * serverless.
- */
-function conexao(): DatabaseSync {
-  const globalRef = globalThis as GlobalWithDb;
-  if (globalRef.__vinculoDb) return globalRef.__vinculoDb;
-
-  const { db, candidato } = abrirBanco();
-  globalRef.__vinculoDb = db;
+  const { db, candidato } = abrirBanco(resolverCandidatos({ dbPath: DB_PATH }));
+  const globalRef = globalThis as GlobalComBanco;
   globalRef.__vinculoCandidato = candidato;
 
   if (candidato.origem === "temporario") {
@@ -130,44 +63,127 @@ function conexao(): DatabaseSync {
     console.warn(`[vinculo] Banco aberto em ${candidato.caminho} (${candidato.origem}).`);
   }
 
-  return db;
+  return new BancoSqlite(db, candidato);
 }
 
 /**
- * Conexao com o banco.
+ * Devolve o banco em uso, abrindo-o no primeiro uso.
  *
- * É um `Proxy` sobre a conexao real: nada e aberto ate a primeira consulta.
- * Se o banco estiver indisponivel, o erro aparece na consulta (e a pagina de
- * erro do Next.js mostra uma mensagem amigavel) em vez de derrubar o modulo
- * inteiro — o que fazia a tela de login e o health check cairem junto.
+ * A conexao fica em `globalThis` para sobreviver ao hot-reload do Next.js
+ * em desenvolvimento e para reaproveitar a mesma conexao dentro de uma
+ * instancia serverless.
  */
-export const db: DatabaseSync = new Proxy({} as DatabaseSync, {
-  get(_alvo, propriedade) {
-    const real = conexao() as unknown as Record<string | symbol, unknown>;
-    const valor = real[propriedade];
-    return typeof valor === "function" ? valor.bind(real) : valor;
-  },
-}) as DatabaseSync;
+async function banco(): Promise<Banco> {
+  if (bancoInjetado) return bancoInjetado;
 
-/**
- * Candidato efetivamente em uso (undefined enquanto o banco nao abriu).
- *
- * Passa por uma funcao para o TypeScript nao estreitar o tipo do global
- * depois do primeiro acesso.
- */
-function candidatoAtual(): CandidatoBanco | undefined {
-  return (globalThis as GlobalWithDb).__vinculoCandidato;
+  const globalRef = globalThis as GlobalComBanco;
+  if (globalRef.__vinculoBanco) return globalRef.__vinculoBanco;
+
+  if (!aberturaEmAndamento) {
+    aberturaEmAndamento = criarBanco()
+      .then((criado) => {
+        (globalThis as GlobalComBanco).__vinculoBanco = criado;
+        return criado;
+      })
+      .finally(() => {
+        aberturaEmAndamento = null;
+      });
+  }
+
+  return aberturaEmAndamento;
 }
 
 /**
- * Caminho absoluto do arquivo do banco em uso.
+ * Troca o banco em uso (somente para testes).
  *
- * Abre a conexao se ainda nao estiver aberta, para que o caminho informado
- * seja sempre o caminho real do arquivo.
+ * Com `null`, o sistema volta a abrir o banco pelo ambiente.
  */
-export function getDbPath(): string {
-  conexao();
-  return candidatoAtual()?.caminho ?? "";
+export function definirBanco(novo: Banco | null): void {
+  bancoInjetado = novo;
+  const globalRef = globalThis as GlobalComBanco;
+  delete globalRef.__vinculoBanco;
+}
+
+/**
+ * Banco em uso (o mesmo objeto que atende as consultas).
+ *
+ * Exposto para os scripts de manutencao, que precisam operar sobre o banco
+ * diretamente — por exemplo, a migracao de dados do SQLite para o PostgreSQL.
+ */
+export async function bancoAtual(): Promise<Banco> {
+  return banco();
+}
+
+/** Executa uma consulta que retorna multiplas linhas. */
+export async function query<T = Record<string, unknown>>(
+  sql: string,
+  ...params: unknown[]
+): Promise<T[]> {
+  return (await banco()).query<T>(sql, ...params);
+}
+
+/** Executa uma consulta que retorna a primeira linha (ou undefined). */
+export async function queryOne<T = Record<string, unknown>>(
+  sql: string,
+  ...params: unknown[]
+): Promise<T | undefined> {
+  return (await banco()).queryOne<T>(sql, ...params);
+}
+
+/** Executa INSERT/UPDATE/DELETE e retorna o `lastInsertRowid` quando aplicavel. */
+export async function run(
+  sql: string,
+  ...params: unknown[]
+): Promise<ResultadoExecucao> {
+  return (await banco()).run(sql, ...params);
+}
+
+/**
+ * Executa varias operacoes dentro de uma unica transacao.
+ *
+ * No SQLite, `BEGIN`/`COMMIT`. No PostgreSQL, os comandos sao enviados em
+ * um unico lote transacional — todos entram ou nenhum entra.
+ */
+export async function transaction<T>(fn: () => Promise<T>): Promise<T> {
+  return (await banco()).transaction(fn);
+}
+
+/** Executa um comando sem parametros (criacao de esquema, limpeza). */
+export async function executar(sql: string): Promise<void> {
+  return (await banco()).executar(sql);
+}
+
+/** Estado do banco, usado pela interface e pelo health check. */
+export interface EstadoBanco {
+  /** Driver em uso. */
+  driver: DriverBanco;
+  /** Verdadeiro quando os dados nao sobrevivem a um novo deploy. */
+  efemero: boolean;
+  /** De onde veio o caminho (SQLite) ou "postgres". */
+  origem: OrigemBanco | "postgres";
+}
+
+/**
+ * Situacao do banco sem depender de uma consulta.
+ *
+ * No PostgreSQL, os dados persistem (ha backup e acesso remoto): nao ha
+ * necessidade de abrir a conexao para saber disso.
+ */
+export async function estadoBanco(): Promise<EstadoBanco> {
+  if (DATABASE_URL && !bancoInjetado) {
+    return { driver: "postgres", efemero: false, origem: "postgres" };
+  }
+
+  const atual = await banco();
+  if (atual instanceof BancoSqlite) {
+    return {
+      driver: "sqlite",
+      efemero: atual.candidato.efemero,
+      origem: atual.candidato.origem,
+    };
+  }
+
+  return { driver: atual.driver, efemero: false, origem: "postgres" };
 }
 
 /**
@@ -175,107 +191,46 @@ export function getDbPath(): string {
  * deploys). A interface usa isso para avisar a equipe antes que dados reais
  * sejam digitados e perdidos.
  */
-export function dbEhEfemero(): boolean {
-  const candidato = candidatoAtual();
-  if (candidato) return candidato.efemero;
-
-  try {
-    conexao();
-    return candidatoAtual()?.efemero ?? true;
-  } catch {
-    // Sem banco nao ha persistencia a prometer: assume efemero.
-    return true;
-  }
+export async function dbEhEfemero(): Promise<boolean> {
+  return (await estadoBanco()).efemero;
 }
 
 /**
- * De onde veio o caminho do banco em uso ("configurado", "data" ou
- * "temporario"). Usado no health check para diagnosticar implantacoes.
+ * De onde veio o caminho do banco em uso ("configurado", "data",
+ * "temporario" ou "postgres"). Usado no health check para diagnosticar
+ * implantacoes.
  */
-export function origemBanco(): OrigemBanco | "indisponivel" {
-  const candidato = candidatoAtual();
-  if (candidato) return candidato.origem;
-
+export async function origemBanco(): Promise<OrigemBanco | "postgres" | "indisponivel"> {
   try {
-    conexao();
-    return candidatoAtual()?.origem ?? "indisponivel";
+    return (await estadoBanco()).origem;
+  } catch {
+    return "indisponivel";
+  }
+}
+
+/** Driver em uso ("sqlite", "postgres" ou "indisponivel"). */
+export async function driverDoBanco(): Promise<DriverBanco | "indisponivel"> {
+  try {
+    return (await estadoBanco()).driver;
   } catch {
     return "indisponivel";
   }
 }
 
 /**
- * Converte uma linha do SQLite (objeto com prototipo nulo) em objeto comum.
+ * Caminho absoluto do arquivo do banco em uso.
  *
- * O node:sqlite devolve linhas com `Object.create(null)`. O React Server
- * Components recusa passar objetos com prototipo nulo para Client Components
- * ("Only plain objects... can be passed"), o que quebraria qualquer pagina
- * que entregue dados do banco a um componente interativo. Converter na
- * fronteira da camada de dados resolve o problema em um unico lugar.
+ * Vazio no PostgreSQL, onde nao existe arquivo: os dados vivem no servidor.
  */
-function paraObjetoComum<T>(linha: unknown): T {
-  return { ...(linha as object) } as T;
-}
-
-/** Executa uma consulta que retorna multiplas linhas. */
-export function query<T = Record<string, unknown>>(sql: string, ...params: unknown[]): T[] {
-  const stmt = db.prepare(sql);
-  const linhas = stmt.all(...(params as never[]));
-  return linhas.map((linha) => paraObjetoComum<T>(linha));
-}
-
-/** Executa uma consulta que retorna a primeira linha (ou undefined). */
-export function queryOne<T = Record<string, unknown>>(sql: string, ...params: unknown[]): T | undefined {
-  const stmt = db.prepare(sql);
-  const linha = stmt.get(...(params as never[]));
-  return linha === undefined ? undefined : paraObjetoComum<T>(linha);
-}
-
-/** Executa INSERT/UPDATE/DELETE e retorna o `lastInsertRowid` quando aplicavel. */
-export function run(sql: string, ...params: unknown[]): { changes: number; lastInsertRowid: number } {
-  const stmt = db.prepare(sql);
-  const result = stmt.run(...(params as never[]));
-  return {
-    changes: Number(result.changes),
-    lastInsertRowid: Number(result.lastInsertRowid),
-  };
-}
-
-/**
- * Executa varias operacoes dentro de uma unica transacao.
- *
- * Aceita chamadas aninhadas: a transacao interna apenas participa da externa
- * (o COMMIT acontece no nivel mais alto), evitando o erro "cannot start a
- * transaction within a transaction".
- */
-export function transaction<T>(fn: () => T): T {
-  const globalRef = globalThis as GlobalWithDb;
-  const profundidade = globalRef.__vinculoProfundidadeTransacao ?? 0;
-
-  if (profundidade > 0) {
-    globalRef.__vinculoProfundidadeTransacao = profundidade + 1;
-    try {
-      return fn();
-    } finally {
-      globalRef.__vinculoProfundidadeTransacao = profundidade;
-    }
-  }
-
-  db.exec("BEGIN");
-  globalRef.__vinculoProfundidadeTransacao = 1;
+export async function getDbPath(): Promise<string> {
+  const globalRef = globalThis as GlobalComBanco;
+  if (globalRef.__vinculoCandidato) return globalRef.__vinculoCandidato.caminho;
+  if (DATABASE_URL) return "";
   try {
-    const resultado = fn();
-    db.exec("COMMIT");
-    return resultado;
-  } catch (error) {
-    try {
-      db.exec("ROLLBACK");
-    } catch {
-      // Ignora: a transacao pode ja ter sido desfeita pelo proprio SQLite.
-    }
-    throw error;
-  } finally {
-    globalRef.__vinculoProfundidadeTransacao = 0;
+    const atual = await banco();
+    return atual instanceof BancoSqlite ? atual.candidato.caminho : "";
+  } catch {
+    return "";
   }
 }
 

@@ -66,10 +66,10 @@ export default async function PaginaAgenda({
 
   const eventos =
     tipo === "todos"
-      ? eventosDoMes(ano, mes)
-      : listarEventos({ dataInicio: primeiroDia, dataFim: ultimoDia, tipo });
+      ? await eventosDoMes(ano, mes)
+      : await listarEventos({ dataInicio: primeiroDia, dataFim: ultimoDia, tipo });
   const atendimentos = podeVerAtendimentos
-    ? listarAtendimentos({ dataInicio: primeiroDia, dataFim: ultimoDia })
+    ? await listarAtendimentos({ dataInicio: primeiroDia, dataFim: ultimoDia })
     : [];
 
   const itens: ItemAgenda[] = [
@@ -110,7 +110,7 @@ export default async function PaginaAgenda({
   const dataPadrao = hojeIso.startsWith(`${ano}-${pad(mes)}`) ? hojeIso : primeiroDia;
 
   const atendidos = podeEditarAgenda
-    ? listarAtendidos({ limit: 300 }).map((atendido) => ({
+    ? (await listarAtendidos({ limit: 300 })).map((atendido) => ({
         id: atendido.id,
         nome: atendido.nome,
       }))

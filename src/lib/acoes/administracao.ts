@@ -27,12 +27,12 @@ export async function salvarUsuario(
   const d = validado.data;
   const email = d.email.trim().toLowerCase();
 
-  const existente = queryOne<{ id: number }>("SELECT id FROM usuarios WHERE email = ?", email);
+  const existente = await queryOne<{ id: number }>("SELECT id FROM usuarios WHERE email = ?", email);
   if (existente) {
     return { ok: false, erro: "Já existe um usuário com este e-mail.", campos: { email: "E-mail já cadastrado" } };
   }
 
-  const resultado = run(
+  const resultado = await run(
     `INSERT INTO usuarios (nome, email, senha_hash, papel, telefone, ativo, criado_em)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
     d.nome,
@@ -44,7 +44,7 @@ export async function salvarUsuario(
     now(),
   );
 
-  registrarAuditoria(atual, "criou", "usuario", resultado.lastInsertRowid, `${d.nome} (${d.papel})`);
+  await registrarAuditoria(atual, "criou", "usuario", resultado.lastInsertRowid, `${d.nome} (${d.papel})`);
   revalidatePath("/configuracoes");
   return { ok: true, mensagem: `Usuário ${d.nome} criado.` };
 }
@@ -57,7 +57,7 @@ export async function alternarStatusUsuario(id: number): Promise<ResultadoAcao> 
     return { ok: false, erro: "Você não pode desativar a própria conta." };
   }
 
-  const alvo = queryOne<{ nome: string; ativo: number }>(
+  const alvo = await queryOne<{ nome: string; ativo: number }>(
     "SELECT nome, ativo FROM usuarios WHERE id = ?",
     id,
   );
@@ -66,12 +66,12 @@ export async function alternarStatusUsuario(id: number): Promise<ResultadoAcao> 
   const novo = alvo.ativo ? 0 : 1;
   // Desativar o usuario e derrubar as sessoes precisa ser atomico: caso
   // contrario, uma conta desativada poderia continuar autenticada.
-  transaction(() => {
-    run("UPDATE usuarios SET ativo = ? WHERE id = ?", novo, id);
-    if (novo === 0) run("DELETE FROM sessoes WHERE usuario_id = ?", id);
+  await transaction(async () => {
+    await run("UPDATE usuarios SET ativo = ? WHERE id = ?", novo, id);
+    if (novo === 0) await run("DELETE FROM sessoes WHERE usuario_id = ?", id);
   });
 
-  registrarAuditoria(atual, novo ? "ativou" : "desativou", "usuario", id, alvo.nome);
+  await registrarAuditoria(atual, novo ? "ativou" : "desativou", "usuario", id, alvo.nome);
   revalidatePath("/configuracoes");
   return { ok: true, mensagem: novo ? "Usuário ativado." : "Usuário desativado." };
 }
@@ -126,7 +126,7 @@ export async function atualizarUsuario(id: number, formData: FormData): Promise<
   const d = validado.data;
   const email = d.email.trim().toLowerCase();
 
-  const alvo = queryOne<{
+  const alvo = await queryOne<{
     nome: string;
     email: string;
     papel: Papel;
@@ -137,7 +137,7 @@ export async function atualizarUsuario(id: number, formData: FormData): Promise<
 
   // E-mail ja usado por outro usuario: a constraint UNIQUE do banco bloquearia
   // a gravacao, mas a recusa vem antes, com mensagem compreensivel.
-  const conflito = queryOne<{ id: number }>(
+  const conflito = await queryOne<{ id: number }>(
     "SELECT id FROM usuarios WHERE email = ? AND id <> ?",
     email,
     id,
@@ -168,8 +168,8 @@ export async function atualizarUsuario(id: number, formData: FormData): Promise<
 
   // Gravar a mudanca e derrubar as sessoes da conta desativada precisa ser
   // atomico: caso contrario, uma conta desativada continuaria autenticada.
-  transaction(() => {
-    run(
+  await transaction(async () => {
+    await run(
       "UPDATE usuarios SET nome = ?, email = ?, papel = ?, telefone = ?, ativo = ? WHERE id = ?",
       d.nome,
       email,
@@ -178,11 +178,11 @@ export async function atualizarUsuario(id: number, formData: FormData): Promise<
       d.ativo ? 1 : 0,
       id,
     );
-    if (!d.ativo && alvo.ativo) run("DELETE FROM sessoes WHERE usuario_id = ?", id);
+    if (!d.ativo && alvo.ativo) await run("DELETE FROM sessoes WHERE usuario_id = ?", id);
   });
 
   const detalhe = mudancas.length > 0 ? mudancas.join(", ") : "sem alterações";
-  registrarAuditoria(atual, "atualizou", "usuario", id, `${alvo.nome} — ${detalhe}`);
+  await registrarAuditoria(atual, "atualizou", "usuario", id, `${alvo.nome} — ${detalhe}`);
   revalidatePath("/configuracoes");
   return { ok: true, mensagem: `Usuário ${d.nome} atualizado.` };
 }
@@ -198,20 +198,20 @@ export async function resetarSenhaUsuario(id: number, formData: FormData): Promi
   const validado = schemaNovaSenha.safeParse({ senha: formData.get("senha") });
   if (!validado.success) return erroDeValidacao(validado.error);
 
-  const alvo = queryOne<{ nome: string }>("SELECT nome FROM usuarios WHERE id = ?", id);
+  const alvo = await queryOne<{ nome: string }>("SELECT nome FROM usuarios WHERE id = ?", id);
   if (!alvo) return { ok: false, erro: "Usuário não encontrado." };
 
   // Trocar a senha e derrubar as sessoes antigas precisa ser atomico.
-  transaction(() => {
-    run(
+  await transaction(async () => {
+    await run(
       "UPDATE usuarios SET senha_hash = ? WHERE id = ?",
       gerarHashSenha(validado.data.senha),
       id,
     );
-    run("DELETE FROM sessoes WHERE usuario_id = ?", id);
+    await run("DELETE FROM sessoes WHERE usuario_id = ?", id);
   });
 
-  registrarAuditoria(atual, "resetou senha", "usuario", id, alvo.nome);
+  await registrarAuditoria(atual, "resetou senha", "usuario", id, alvo.nome);
   revalidatePath("/configuracoes");
   return { ok: true, mensagem: `Senha de ${alvo.nome} redefinida.` };
 }
@@ -222,12 +222,12 @@ export async function gerarBackup(): Promise<ResultadoAcao> {
   if (!permissao.ok) return permissao;
   const atual = permissao.usuario;
   const { criarBackup } = await import("@/lib/backup");
-  const resultado = criarBackup();
+  const resultado = await criarBackup();
   if (!resultado.ok) {
     return { ok: false, erro: resultado.erro };
   }
 
-  registrarAuditoria(atual, "gerou backup", "backup", null, resultado.arquivo);
+  await registrarAuditoria(atual, "gerou backup", "backup", null, resultado.arquivo);
   revalidatePath("/configuracoes");
   return { ok: true, mensagem: `Backup gerado: ${resultado.arquivo}` };
 }

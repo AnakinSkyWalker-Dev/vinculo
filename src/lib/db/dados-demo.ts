@@ -14,12 +14,13 @@
  * O modulo nao importa o cliente do banco de proposito: quem executa os
  * comandos SQL e injetado, o que mantem a arvore de importacoes sem ciclos.
  */
-
 /** Executa um comando SQL e devolve o resultado. */
-export type ExecSql = (
-  sql: string,
-  ...params: unknown[]
-) => { changes: number; lastInsertRowid: number };
+export interface ExecSql {
+  /** Executa um INSERT/UPDATE/DELETE. */
+  run(sql: string, ...params: unknown[]): Promise<{ changes: number; lastInsertRowid: number }>;
+  /** Executa uma consulta que devolve linhas. */
+  query<T = Record<string, unknown>>(sql: string, ...params: unknown[]): Promise<T[]>;
+}
 
 /** Resumo do que foi inserido. */
 export interface ResumoSemeadura {
@@ -193,19 +194,20 @@ const TEMPLATES = [
 /**
  * Insere os usuarios de demonstracao.
  *
- * Usa `INSERT OR IGNORE`: em uma implantacao nova o usuario inicial (criado
- * pelo bootstrap com a senha definida no ambiente) ja pode existir com o
- * mesmo e-mail — ele e preservado, sem erro.
+ * Usa `ON CONFLICT DO NOTHING`: em uma implantacao nova o usuario inicial
+ * (criado pelo bootstrap com a senha definida no ambiente) ja pode existir
+ * com o mesmo e-mail — ele e preservado, sem erro.
  */
-export function inserirUsuariosDemo(
+export async function inserirUsuariosDemo(
   exec: ExecSql,
   senhaHash: string,
-): number[] {
+): Promise<number[]> {
   const ids: number[] = [];
   for (const u of USUARIOS) {
-    const r = exec(
-      `INSERT OR IGNORE INTO usuarios (nome, email, senha_hash, papel, telefone, ativo, criado_em)
-       VALUES (?, ?, ?, ?, ?, 1, ?)`,
+    const r = await exec.run(
+      `INSERT INTO usuarios (nome, email, senha_hash, papel, telefone, ativo, criado_em)
+       VALUES (?, ?, ?, ?, ?, 1, ?)
+       ON CONFLICT (email) DO NOTHING`,
       u.nome,
       u.email,
       senhaHash,
@@ -213,15 +215,22 @@ export function inserirUsuariosDemo(
       u.telefone,
       agora(),
     );
-    ids.push(r.lastInsertRowid);
+
+    // Com conflito o banco nao gera id: o usuario que ja existia e reusado.
+    const id =
+      r.lastInsertRowid ||
+      (await exec.query<{ id: number }>("SELECT id FROM usuarios WHERE email = ?", u.email))[0]
+        ?.id ||
+      0;
+    ids.push(id);
   }
   return ids;
 }
 
-export function inserirResponsaveisDemo(exec: ExecSql): number[] {
+export async function inserirResponsaveisDemo(exec: ExecSql): Promise<number[]> {
   const ids: number[] = [];
   for (const r of RESPONSAVEIS) {
-    const res = exec(
+    const res = await exec.run(
       `INSERT INTO responsaveis (nome, cpf, telefone, email, vinculo, endereco, criado_em)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       r.nome,
@@ -237,11 +246,14 @@ export function inserirResponsaveisDemo(exec: ExecSql): number[] {
   return ids;
 }
 
-export function inserirAtendidosDemo(exec: ExecSql, responsavelIds: number[]): number[] {
+export async function inserirAtendidosDemo(
+  exec: ExecSql,
+  responsavelIds: number[],
+): Promise<number[]> {
   const ids: number[] = [];
   for (const [i, a] of ATENDIDOS.entries()) {
     const codigo = `ATD-${String(i + 1).padStart(4, "0")}`;
-    const res = exec(
+    const res = await exec.run(
       `INSERT INTO atendidos
         (codigo, nome, data_nascimento, sexo, condicao, cid, endereco, bairro, municipio, uf,
          telefone, email, responsavel_id, situacao, observacoes, consentimento_imagem,
@@ -270,11 +282,11 @@ export function inserirAtendidosDemo(exec: ExecSql, responsavelIds: number[]): n
   return ids;
 }
 
-export function inserirAtendimentosDemo(
+export async function inserirAtendimentosDemo(
   exec: ExecSql,
   atendidosIds: number[],
   usuariosIds: number[],
-): number {
+): Promise<number> {
   const tipos = [
     "pedagogico",
     "fonoaudiologico",
@@ -292,7 +304,7 @@ export function inserirAtendimentosDemo(
       const atendidoId = atendidosIds[(dia + t) % atendidosIds.length];
       const usuarioId = usuariosIds[2 + (t % 3)];
       const hora = `${String(8 + t).padStart(2, "0")}:${dia % 2 === 0 ? "00" : "30"}`;
-      exec(
+      await exec.run(
         `INSERT INTO atendimentos
           (atendido_id, usuario_id, tipo, data, hora_inicio, hora_fim, local, status, descricao, observacoes, criado_em)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -314,11 +326,11 @@ export function inserirAtendimentosDemo(
   return total;
 }
 
-export function inserirDocumentosDemo(
+export async function inserirDocumentosDemo(
   exec: ExecSql,
   atendidosIds: number[],
   usuariosIds: number[],
-): number {
+): Promise<number> {
   const docs = [
     { titulo: "Plano pedagógico individual 2026", tipo: "Plano pedagógico", entidade: "atendido" },
     { titulo: "Declaracao de matricula", tipo: "Declaracao", entidade: "atendido" },
@@ -330,7 +342,7 @@ export function inserirDocumentosDemo(
   for (const [i, d] of docs.entries()) {
     const entidadeId =
       d.entidade === "atendido" ? atendidosIds[i % atendidosIds.length] : null;
-    exec(
+    await exec.run(
       `INSERT INTO documentos (entidade_tipo, entidade_id, titulo, tipo, descricao, arquivo_url, usuario_id, criado_em)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       d.entidade,
@@ -346,17 +358,17 @@ export function inserirDocumentosDemo(
   return docs.length;
 }
 
-export function inserirFinanceiroDemo(
+export async function inserirFinanceiroDemo(
   exec: ExecSql,
   usuariosIds: number[],
-): { doacoes: number; despesas: number } {
+): Promise<{ doacoes: number; despesas: number }> {
   let doacoes = 0;
   // A penultima doacao fica no mes corrente para o painel exibir saldo real.
   const ultimoDoador = DOADORES.length - 1;
   for (const [i, d] of DOADORES.entries()) {
     const dataDoacao =
       i === ultimoDoador - 1 ? diaDoMesAtual(8) : diasAtras(150 - i * 12);
-    exec(
+    await exec.run(
       `INSERT INTO doacoes (tipo, doador_nome, doador_tipo, documento, contato, valor, descricao, data, forma, status, usuario_id, criado_em)
        VALUES ('financeira', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       d.nome,
@@ -380,7 +392,7 @@ export function inserirFinanceiroDemo(
     { nome: "Farmácia Popular", valor: 460, descricao: "Material de higiene e primeiros socorros" },
   ];
   for (const [i, m] of materiais.entries()) {
-    exec(
+    await exec.run(
       `INSERT INTO doacoes (tipo, doador_nome, doador_tipo, documento, contato, valor, descricao, data, forma, status, usuario_id, criado_em)
        VALUES ('material', ?, 'pessoa_juridica', NULL, 'Entrega na instituição', ?, ?, ?, 'dinheiro', 'confirmada', ?, ?)`,
       m.nome,
@@ -411,7 +423,7 @@ export function inserirFinanceiroDemo(
   for (const [i, d] of despesas.entries()) {
     const dataDespesa =
       i === ultimaDespesa ? diaDoMesAtual(6) : diasAtras(140 - i * 12);
-    exec(
+    await exec.run(
       `INSERT INTO despesas (descricao, categoria, valor, data, forma_pagamento, fornecedor, documento, status, responsavel_id, criado_em)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       d.descricao,
@@ -430,13 +442,13 @@ export function inserirFinanceiroDemo(
   return { doacoes, despesas: despesas.length };
 }
 
-export function inserirEstoqueDemo(
+export async function inserirEstoqueDemo(
   exec: ExecSql,
   usuariosIds: number[],
-): number {
+): Promise<number> {
   const itemIds: number[] = [];
   for (const i of ITENS_ESTOQUE) {
-    const res = exec(
+    const res = await exec.run(
       `INSERT INTO itens_estoque (nome, categoria, unidade, quantidade_minima, criado_em)
        VALUES (?, ?, ?, ?, ?)`,
       i.nome,
@@ -450,7 +462,7 @@ export function inserirEstoqueDemo(
 
   for (const [i, itemId] of itemIds.entries()) {
     const entrada = 8 + ((i * 5) % 25);
-    exec(
+    await exec.run(
       `INSERT INTO movimentos_estoque (item_id, tipo, quantidade, origem, usuario_id, data, observacao, criado_em)
        VALUES (?, 'entrada', ?, 'Doacao', ?, ?, ?, ?)`,
       itemId,
@@ -461,7 +473,7 @@ export function inserirEstoqueDemo(
       agora(),
     );
     const saida = Math.max(1, Math.floor(entrada / 2));
-    exec(
+    await exec.run(
       `INSERT INTO movimentos_estoque (item_id, tipo, quantidade, origem, usuario_id, data, observacao, criado_em)
        VALUES (?, 'saida', ?, 'Uso nas atividades', ?, ?, ?, ?)`,
       itemId,
@@ -475,11 +487,11 @@ export function inserirEstoqueDemo(
   return itemIds.length;
 }
 
-export function inserirAgendaDemo(
+export async function inserirAgendaDemo(
   exec: ExecSql,
   atendidosIds: number[],
   usuariosIds: number[],
-): number {
+): Promise<number> {
   const eventos = [
     { titulo: "Reunião de famílias - 1º semestre", tipo: "reuniao", dia: 7 },
     { titulo: "Campanha de tickets e rifas", tipo: "campanha", dia: 14 },
@@ -490,7 +502,7 @@ export function inserirAgendaDemo(
   ];
 
   for (const [i, e] of eventos.entries()) {
-    exec(
+    await exec.run(
       `INSERT INTO eventos_agenda (titulo, descricao, tipo, data, hora_inicio, hora_fim, local, atendido_id, usuario_id, criado_em)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       e.titulo,
@@ -508,14 +520,14 @@ export function inserirAgendaDemo(
   return eventos.length;
 }
 
-export function inserirComunicacoesDemo(
+export async function inserirComunicacoesDemo(
   exec: ExecSql,
   responsaveisIds: number[],
   atendidosIds: number[],
   usuariosIds: number[],
-): { templates: number; comunicacoes: number; destinatarios: number } {
+): Promise<{ templates: number; comunicacoes: number; destinatarios: number }> {
   for (const t of TEMPLATES) {
-    exec(
+    await exec.run(
       `INSERT INTO templates (titulo, canal, conteudo, categoria, criado_em) VALUES (?, ?, ?, ?, ?)`,
       t.titulo,
       t.canal,
@@ -536,7 +548,7 @@ export function inserirComunicacoesDemo(
   let destinatarios = 0;
   for (const [i, c] of comunicacoes.entries()) {
     const status = i === 0 ? "agendado" : i === 3 ? "rascunho" : "enviado";
-    const res = exec(
+    const res = await exec.run(
       `INSERT INTO comunicacoes (titulo, corpo, canal, tipo, status, data_envio, responsavel_id, criado_em)
        VALUES (?, ?, 'whatsapp', ?, ?, ?, ?, ?)`,
       c.titulo,
@@ -559,7 +571,7 @@ export function inserirComunicacoesDemo(
               : "enviado"
           : "pendente";
 
-      exec(
+      await exec.run(
         `INSERT INTO comunicacoes_destinatarios (comunicacao_id, responsavel_id, status, enviado_em, lido_em, respondido_em)
          VALUES (?, ?, ?, ?, ?, ?)`,
         comId,
@@ -575,7 +587,7 @@ export function inserirComunicacoesDemo(
   return { templates: TEMPLATES.length, comunicacoes: comunicacoes.length, destinatarios };
 }
 
-export function inserirIndicadoresDemo(exec: ExecSql): number {
+export async function inserirIndicadoresDemo(exec: ExecSql): Promise<number> {
   // Linha de base "antes do piloto" (valores de referencia do relatorio).
   const base = [
     { chave: "percentual_registros_completos", valor: 42, periodo: "Antes do piloto — março/2026" },
@@ -601,7 +613,7 @@ export function inserirIndicadoresDemo(exec: ExecSql): number {
 
   for (const b of base) {
     const [rotulo, unidade] = rotulos[b.chave];
-    exec(
+    await exec.run(
       `INSERT INTO indicadores_linha_base (chave, rotulo, valor, unidade, periodo, registrado_em)
        VALUES (?, ?, ?, ?, ?, ?)`,
       b.chave,
@@ -615,7 +627,7 @@ export function inserirIndicadoresDemo(exec: ExecSql): number {
   return base.length;
 }
 
-export function inserirAvaliacoesDemo(exec: ExecSql, usuariosIds: number[]): number {
+export async function inserirAvaliacoesDemo(exec: ExecSql, usuariosIds: number[]): Promise<number> {
   const notas = [5, 4, 4, 3, 5, 4];
   const comentarios = [
     "Muito mais rápido para localizar informações.",
@@ -626,7 +638,7 @@ export function inserirAvaliacoesDemo(exec: ExecSql, usuariosIds: number[]): num
     "O QR Code facilitou muito o contato.",
   ];
   for (const [i, nota] of notas.entries()) {
-    exec(
+    await exec.run(
       `INSERT INTO avaliacoes_satisfacao (usuario_id, escala, comentario, criado_em)
        VALUES (?, ?, ?, ?)`,
       usuariosIds[i % usuariosIds.length],
@@ -649,18 +661,26 @@ export function inserirAvaliacoesDemo(exec: ExecSql, usuariosIds: number[]): num
  * (hash ja pronto), de modo que a equipe possa entrar com a senha que
  * conhece.
  */
-export function semearBaseDemonstracao(exec: ExecSql, senhaHash: string): ResumoSemeadura {
-  const idsUsuarios = inserirUsuariosDemo(exec, senhaHash);
-  const idsResponsaveis = inserirResponsaveisDemo(exec);
-  const idsAtendidos = inserirAtendidosDemo(exec, idsResponsaveis);
-  const atendimentos = inserirAtendimentosDemo(exec, idsAtendidos, idsUsuarios);
-  const documentos = inserirDocumentosDemo(exec, idsAtendidos, idsUsuarios);
-  const financeiro = inserirFinanceiroDemo(exec, idsUsuarios);
-  const itensEstoque = inserirEstoqueDemo(exec, idsUsuarios);
-  const eventos = inserirAgendaDemo(exec, idsAtendidos, idsUsuarios);
-  const comunicacoes = inserirComunicacoesDemo(exec, idsResponsaveis, idsAtendidos, idsUsuarios);
-  const indicadores = inserirIndicadoresDemo(exec);
-  const avaliacoes = inserirAvaliacoesDemo(exec, idsUsuarios);
+export async function semearBaseDemonstracao(
+  exec: ExecSql,
+  senhaHash: string,
+): Promise<ResumoSemeadura> {
+  const idsUsuarios = await inserirUsuariosDemo(exec, senhaHash);
+  const idsResponsaveis = await inserirResponsaveisDemo(exec);
+  const idsAtendidos = await inserirAtendidosDemo(exec, idsResponsaveis);
+  const atendimentos = await inserirAtendimentosDemo(exec, idsAtendidos, idsUsuarios);
+  const documentos = await inserirDocumentosDemo(exec, idsAtendidos, idsUsuarios);
+  const financeiro = await inserirFinanceiroDemo(exec, idsUsuarios);
+  const itensEstoque = await inserirEstoqueDemo(exec, idsUsuarios);
+  const eventos = await inserirAgendaDemo(exec, idsAtendidos, idsUsuarios);
+  const comunicacoes = await inserirComunicacoesDemo(
+    exec,
+    idsResponsaveis,
+    idsAtendidos,
+    idsUsuarios,
+  );
+  const indicadores = await inserirIndicadoresDemo(exec);
+  const avaliacoes = await inserirAvaliacoesDemo(exec, idsUsuarios);
 
   return {
     usuarios: idsUsuarios.length,

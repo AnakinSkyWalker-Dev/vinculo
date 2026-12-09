@@ -38,8 +38,8 @@ export default async function PaginaDocumentos({
   const q = primeiroValor(sp.q);
   const entidadeTipo = primeiroValor(sp.entidadeTipo) || "todos";
 
-  const documentos = listarDocumentos({ entidadeTipo, busca: q });
-  const listaAtendidos = listarAtendidos({ limit: 200 });
+  const documentos = await listarDocumentos({ entidadeTipo, busca: q });
+  const listaAtendidos = await listarAtendidos({ limit: 200 });
 
   const comArquivo = documentos.filter((documento) => documento.arquivo_url).length;
   const vinculados = documentos.filter(

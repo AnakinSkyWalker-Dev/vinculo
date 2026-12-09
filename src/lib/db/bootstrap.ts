@@ -22,8 +22,8 @@ import { limparSessoesExpiradas } from "@/lib/auth";
  */
 
 /** Quantidade de usuarios cadastrados (usado para detectar banco vazio). */
-export function totalUsuarios(): number {
-  const resultado = queryOne<{ total: number }>("SELECT COUNT(*) AS total FROM usuarios");
+export async function totalUsuarios(): Promise<number> {
+  const resultado = await queryOne<{ total: number }>("SELECT COUNT(*) AS total FROM usuarios");
   return Number(resultado?.total ?? 0);
 }
 
@@ -33,9 +33,9 @@ export function totalUsuarios(): number {
  * Chamada a cada login — e uma operacao barata e mantem a tabela `sessoes`
  * enxuta sem depender de um agendador externo.
  */
-export function manutencaoPeriodica(): void {
+export async function manutencaoPeriodica(): Promise<void> {
   try {
-    const removidas = limparSessoesExpiradas();
+    const removidas = await limparSessoesExpiradas();
     if (removidas > 0) {
       console.warn(`[vinculo] ${removidas} sessao(oes) expirada(s) removida(s).`);
     }
@@ -60,8 +60,9 @@ function hashTemFormatoValido(hash: string): boolean {
 /**
  * Cria o usuario inicial quando o banco ainda nao tem nenhum usuario.
  *
- * Idempotente e seguro para chamadas concorrentes: o `INSERT OR IGNORE`
- * impede duplicidade quando duas requisicoes chegam ao mesmo tempo.
+ * Idempotente e seguro para chamadas concorrentes: o `ON CONFLICT DO
+ * NOTHING` impede duplicidade quando duas requisicoes chegam ao mesmo
+ * tempo.
  *
  * A senha vem do ambiente em uma de duas formas:
  *
@@ -70,8 +71,8 @@ function hashTemFormatoValido(hash: string): boolean {
  * - `VINCULO_ADMIN_SENHA`: alternativa legada, com a senha em texto puro no
  *   ambiente — o hash e gerado aqui, em memoria.
  */
-export function garantirUsuarioInicial(): { criado: boolean; email?: string } {
-  if (totalUsuarios() > 0) return { criado: false };
+export async function garantirUsuarioInicial(): Promise<{ criado: boolean; email?: string }> {
+  if ((await totalUsuarios()) > 0) return { criado: false };
 
   const email = ADMIN_INICIAL_EMAIL.trim().toLowerCase();
   const hashConfigurado = ADMIN_INICIAL_SENHA_HASH.trim();
@@ -116,14 +117,19 @@ export function garantirUsuarioInicial(): { criado: boolean; email?: string } {
   }
 
   try {
-    run(
-      `INSERT OR IGNORE INTO usuarios (nome, email, senha_hash, papel, ativo, criado_em)
-       VALUES (?, ?, ?, 'direcao', 1, ?)`,
+    const resultado = await run(
+      `INSERT INTO usuarios (nome, email, senha_hash, papel, ativo, criado_em)
+       VALUES (?, ?, ?, 'direcao', 1, ?)
+       ON CONFLICT (email) DO NOTHING`,
       "Direção (inicial)",
       email,
       hashSenha,
       now(),
     );
+
+    // Conflito com um e-mail ja cadastrado: nada foi criado.
+    if (resultado.changes === 0) return { criado: false };
+
     console.warn(`[vinculo] Usuario inicial criado: ${email}`);
     return { criado: true, email };
   } catch (erro) {

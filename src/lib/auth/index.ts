@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { db, queryOne, run, now } from "@/lib/db/client";
+import { queryOne, run, now } from "@/lib/db/client";
 import { papelPermite, type Papel, type Permissao } from "@/lib/rbac";
 import { gerarToken, gerarHashSenha, hashToken, verificarSenha } from "./senha";
 import { assinarSessao, ehTokenSessaoSemEstado, verificarSessao } from "./sessao";
@@ -36,10 +36,10 @@ export interface Usuario {
  * 2. **No banco** (sem o segredo): o cookie e um token opaco guardado na
  *    tabela `sessoes`. Funciona em uma maquina unica, onde ha um unico banco.
  */
-export function criarSessao(
+export async function criarSessao(
   usuario: Usuario,
   userAgent?: string,
-): { token: string; expiraEm: string } {
+): Promise<{ token: string; expiraEm: string }> {
   const expiraEm = new Date(Date.now() + SESSAO_DIAS * 24 * 60 * 60 * 1000).toISOString();
 
   if (SEGREDO_SESSAO) {
@@ -58,7 +58,7 @@ export function criarSessao(
 
   const token = gerarToken();
 
-  run(
+  await run(
     `INSERT INTO sessoes (id, usuario_id, token_hash, expira_em, user_agent, criado_em)
      VALUES (?, ?, ?, ?, ?, ?)`,
     hashToken(token),
@@ -79,9 +79,9 @@ export async function destruirSessao(): Promise<void> {
     // Sessao sem estado nao tem registro no banco: basta apagar o cookie.
     if (!ehTokenSessaoSemEstado(token)) {
       try {
-        run("DELETE FROM sessoes WHERE token_hash = ?", hashToken(token));
+        await run("DELETE FROM sessoes WHERE token_hash = ?", hashToken(token));
       } catch {
-        // Sem banco nao ha o que apagar: o cookie Some de qualquer forma.
+        // Sem banco nao ha o que apagar: o cookie some de qualquer forma.
       }
     }
     store.delete(COOKIE_NAME);
@@ -113,8 +113,8 @@ export async function definirCookieSessao(token: string, expiraEm: string): Prom
  */
 const HASH_DESCARTAVEL = gerarHashSenha("vinculo-descartavel");
 
-export function autenticar(email: string, senha: string): Usuario | null {
-  const registro = queryOne<{
+export async function autenticar(email: string, senha: string): Promise<Usuario | null> {
+  const registro = await queryOne<{
     id: number;
     nome: string;
     email: string;
@@ -130,7 +130,7 @@ export function autenticar(email: string, senha: string): Usuario | null {
   }
   if (!verificarSenha(senha, registro.senha_hash)) return null;
 
-  run("UPDATE usuarios SET ultimo_acesso = ? WHERE id = ?", now(), registro.id);
+  await run("UPDATE usuarios SET ultimo_acesso = ? WHERE id = ?", now(), registro.id);
 
   return {
     id: registro.id,
@@ -149,14 +149,14 @@ export function autenticar(email: string, senha: string): Usuario | null {
  * instancia (onde os usuarios sao criados na mesma ordem) atribua a sessao a
  * uma pessoa diferente.
  */
-function usuarioLocal(uid: number, email: string): Usuario | null {
+async function usuarioLocal(uid: number, email: string): Promise<Usuario | null> {
   try {
     return (
-      queryOne<Usuario>(
+      (await queryOne<Usuario>(
         "SELECT id, nome, email, papel, telefone, ativo FROM usuarios WHERE id = ? AND email = ? AND ativo = 1",
         uid,
         email,
-      ) ?? null
+      )) ?? null
     );
   } catch {
     // Banco indisponivel: quem decide e o cookie assinado.
@@ -178,7 +178,7 @@ export async function usuarioAtual(): Promise<Usuario | null> {
 
     // O banco local continua sendo a fonte de verdade quando o registro
     // existe: mudanca de papel e desativacao passam a valer na hora.
-    const local = usuarioLocal(payload.uid, payload.email);
+    const local = await usuarioLocal(payload.uid, payload.email);
     if (local) return local;
 
     // Outra instancia, que ainda nao tem esse usuario: vale o cookie assinado.
@@ -192,17 +192,17 @@ export async function usuarioAtual(): Promise<Usuario | null> {
     };
   }
 
-  const sessao = queryOne<{ usuario_id: number; expira_em: string }>(
+  const sessao = await queryOne<{ usuario_id: number; expira_em: string }>(
     "SELECT usuario_id, expira_em FROM sessoes WHERE token_hash = ?",
     hashToken(token),
   );
   if (!sessao) return null;
   if (new Date(sessao.expira_em).getTime() < Date.now()) {
-    run("DELETE FROM sessoes WHERE token_hash = ?", hashToken(token));
+    await run("DELETE FROM sessoes WHERE token_hash = ?", hashToken(token));
     return null;
   }
 
-  const usuario = queryOne<Usuario>(
+  const usuario = await queryOne<Usuario>(
     "SELECT id, nome, email, papel, telefone, ativo FROM usuarios WHERE id = ? AND ativo = 1",
     sessao.usuario_id,
   );
@@ -264,14 +264,14 @@ export function usuarioPode(usuario: Usuario | null, permissao: Permissao): bool
 }
 
 /** Registra uma acao no log de auditoria. */
-export function registrarAuditoria(
+export async function registrarAuditoria(
   usuario: Usuario | null,
   acao: string,
   entidade: string,
   entidadeId?: number | null,
   detalhes?: string,
-): void {
-  run(
+): Promise<void> {
+  await run(
     `INSERT INTO auditoria (usuario_id, usuario_nome, acao, entidade, entidade_id, detalhes, criado_em)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
     usuario?.id ?? null,
@@ -285,9 +285,9 @@ export function registrarAuditoria(
 }
 
 /** Remove sessoes expiradas (higiene periodica). */
-export function limparSessoesExpiradas(): number {
-  const result = run("DELETE FROM sessoes WHERE expira_em < ?", now());
+export async function limparSessoesExpiradas(): Promise<number> {
+  const result = await run("DELETE FROM sessoes WHERE expira_em < ?", now());
   return result.changes;
 }
 
-export { db, COOKIE_NAME };
+export { COOKIE_NAME };

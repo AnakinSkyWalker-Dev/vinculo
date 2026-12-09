@@ -36,7 +36,7 @@ export async function salvarDoacao(
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
-  const resultado = run(
+  const resultado = await run(
     `INSERT INTO doacoes
       (tipo, doador_nome, doador_tipo, documento, contato, valor, descricao, data, forma, status, usuario_id, criado_em)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -54,7 +54,7 @@ export async function salvarDoacao(
     now(),
   );
 
-  registrarAuditoria(
+  await registrarAuditoria(
     usuario,
     "criou",
     "doacao",
@@ -76,8 +76,8 @@ export async function atualizarStatusDoacao(
   if (!["registrada", "confirmada", "anulada"].includes(status)) {
     return { ok: false, erro: "Status inválido." };
   }
-  run("UPDATE doacoes SET status = ? WHERE id = ?", status, id);
-  registrarAuditoria(usuario, "alterou status", "doacao", id, status);
+  await run("UPDATE doacoes SET status = ? WHERE id = ?", status, id);
+  await registrarAuditoria(usuario, "alterou status", "doacao", id, status);
   revalidatePath("/doacoes");
   revalidatePath("/painel");
   return { ok: true, mensagem: "Status atualizado." };
@@ -87,12 +87,12 @@ export async function excluirDoacao(id: number): Promise<ResultadoAcao> {
   const permissao = await verificarPermissao("doacoes:editar");
   if (!permissao.ok) return permissao;
   const usuario = permissao.usuario;
-  const alvo = queryOne<{ doador_nome: string }>(
+  const alvo = await queryOne<{ doador_nome: string }>(
     "SELECT doador_nome FROM doacoes WHERE id = ?",
     id,
   );
-  run("DELETE FROM doacoes WHERE id = ?", id);
-  registrarAuditoria(usuario, "excluiu", "doacao", id, alvo?.doador_nome ?? "");
+  await run("DELETE FROM doacoes WHERE id = ?", id);
+  await registrarAuditoria(usuario, "excluiu", "doacao", id, alvo?.doador_nome ?? "");
   revalidatePath("/doacoes");
   revalidatePath("/painel");
   return { ok: true, mensagem: "Doação removida." };
@@ -113,7 +113,7 @@ export async function salvarDespesa(
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
-  const resultado = run(
+  const resultado = await run(
     `INSERT INTO despesas
       (descricao, categoria, valor, data, forma_pagamento, fornecedor, documento, status, responsavel_id, criado_em)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -129,7 +129,7 @@ export async function salvarDespesa(
     now(),
   );
 
-  registrarAuditoria(
+  await registrarAuditoria(
     usuario,
     "criou",
     "despesa",
@@ -151,8 +151,8 @@ export async function atualizarStatusDespesa(
   if (!["registrada", "paga", "anulada"].includes(status)) {
     return { ok: false, erro: "Status inválido." };
   }
-  run("UPDATE despesas SET status = ? WHERE id = ?", status, id);
-  registrarAuditoria(usuario, "alterou status", "despesa", id, status);
+  await run("UPDATE despesas SET status = ? WHERE id = ?", status, id);
+  await registrarAuditoria(usuario, "alterou status", "despesa", id, status);
   revalidatePath("/despesas");
   revalidatePath("/painel");
   return { ok: true, mensagem: "Status atualizado." };
@@ -162,8 +162,8 @@ export async function excluirDespesa(id: number): Promise<ResultadoAcao> {
   const permissao = await verificarPermissao("despesas:editar");
   if (!permissao.ok) return permissao;
   const usuario = permissao.usuario;
-  run("DELETE FROM despesas WHERE id = ?", id);
-  registrarAuditoria(usuario, "excluiu", "despesa", id);
+  await run("DELETE FROM despesas WHERE id = ?", id);
+  await registrarAuditoria(usuario, "excluiu", "despesa", id);
   revalidatePath("/despesas");
   revalidatePath("/painel");
   return { ok: true, mensagem: "Despesa removida." };
@@ -184,7 +184,7 @@ export async function salvarItemEstoque(
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
-  const resultado = run(
+  const resultado = await run(
     `INSERT INTO itens_estoque (nome, categoria, unidade, quantidade_minima, criado_em)
      VALUES (?, ?, ?, ?, ?)`,
     d.nome,
@@ -194,7 +194,7 @@ export async function salvarItemEstoque(
     now(),
   );
 
-  registrarAuditoria(usuario, "criou", "item_estoque", resultado.lastInsertRowid, d.nome);
+  await registrarAuditoria(usuario, "criou", "item_estoque", resultado.lastInsertRowid, d.nome);
   revalidatePath("/estoque");
   return { ok: true, mensagem: `Item ${d.nome} cadastrado.` };
 }
@@ -210,7 +210,7 @@ export async function registrarMovimentoEstoque(
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
-  const resultado = run(
+  const resultado = await run(
     `INSERT INTO movimentos_estoque
       (item_id, tipo, quantidade, origem, doacao_id, despesa_id, usuario_id, data, observacao, criado_em)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -226,7 +226,7 @@ export async function registrarMovimentoEstoque(
     now(),
   );
 
-  registrarAuditoria(
+  await registrarAuditoria(
     usuario,
     d.tipo === "entrada" ? "registrou entrada" : "registrou saída",
     "movimento_estoque",
@@ -241,9 +241,9 @@ export async function excluirItemEstoque(id: number): Promise<ResultadoAcao> {
   const permissao = await verificarPermissao("estoque:editar");
   if (!permissao.ok) return permissao;
   const usuario = permissao.usuario;
-  const alvo = queryOne<{ nome: string }>("SELECT nome FROM itens_estoque WHERE id = ?", id);
-  run("DELETE FROM itens_estoque WHERE id = ?", id);
-  registrarAuditoria(usuario, "excluiu", "item_estoque", id, alvo?.nome ?? "");
+  const alvo = await queryOne<{ nome: string }>("SELECT nome FROM itens_estoque WHERE id = ?", id);
+  await run("DELETE FROM itens_estoque WHERE id = ?", id);
+  await registrarAuditoria(usuario, "excluiu", "item_estoque", id, alvo?.nome ?? "");
   revalidatePath("/estoque");
   return { ok: true, mensagem: "Item removido do catálogo." };
 }

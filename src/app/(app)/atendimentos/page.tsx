@@ -44,7 +44,7 @@ export default async function PaginaAtendimentos({
   const dataInicio = primeiroValor(sp.dataInicio) || `${hoje.slice(0, 7)}-01`;
   const dataFim = primeiroValor(sp.dataFim) || hoje;
 
-  const registros = listarAtendimentos({ status, tipo, dataInicio, dataFim });
+  const registros = await listarAtendimentos({ status, tipo, dataInicio, dataFim });
 
   // A consulta nao possui busca textual: o filtro por atendido e aplicado aqui.
   const termo = normalizar(q);
@@ -61,7 +61,7 @@ export default async function PaginaAtendimentos({
   const agendados = atendimentos.filter((item) => item.status === "agendado").length;
   const faltas = atendimentos.filter((item) => item.status === "faltou").length;
 
-  const listaAtendidos = listarAtendidos({ limit: 200 });
+  const listaAtendidos = await listarAtendidos({ limit: 200 });
   const filtrando =
     Boolean(q) || status !== "todos" || tipo !== "todos" || dataInicio !== `${hoje.slice(0, 7)}-01` || dataFim !== hoje;
 

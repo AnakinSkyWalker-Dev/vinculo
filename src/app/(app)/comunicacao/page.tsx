@@ -41,14 +41,14 @@ export default async function PaginaComunicacao() {
 
   const podeGerenciar = usuarioPode(usuario, "comunicacao:editar");
 
-  const comunicacoes = linhas(listarComunicacoes());
-  const templates = podeGerenciar ? linhas(listarTemplates()) : [];
-  const responsaveis = podeGerenciar ? listarResponsaveis() : [];
-  const atendidos = podeGerenciar ? listarAtendidos({ limit: 1000 }) : [];
+  const comunicacoes = linhas(await listarComunicacoes());
+  const templates = podeGerenciar ? linhas(await listarTemplates()) : [];
+  const responsaveis = podeGerenciar ? await listarResponsaveis() : [];
+  const atendidos = podeGerenciar ? await listarAtendidos({ limit: 1000 }) : [];
 
   const porComunicacao: Record<string, Destinatario[]> = {};
   if (podeGerenciar) {
-    const agrupados = listarDestinatariosPorComunicacao(comunicacoes.map((c) => c.id));
+    const agrupados = await listarDestinatariosPorComunicacao(comunicacoes.map((c) => c.id));
     for (const [id, destinatarios] of agrupados) {
       porComunicacao[String(id)] = linhas(destinatarios);
     }
@@ -70,9 +70,9 @@ export default async function PaginaComunicacao() {
     vinculo: responsavel.vinculo,
   }));
 
-  const avisosEnviados = totalAvisosEnviados();
-  const alcance = mediaAlcanceFamilias();
-  const porCanal = comunicacoesPorCanal();
+  const avisosEnviados = await totalAvisosEnviados();
+  const alcance = await mediaAlcanceFamilias();
+  const porCanal = await comunicacoesPorCanal();
   const totalComunicacoes = porCanal.reduce((soma, item) => soma + item.total, 0);
   const detalheCanais =
     porCanal.length === 0

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { dbEhEfemero, origemBanco } from "@/lib/db/client";
+import { dbEhEfemero, driverDoBanco, origemBanco } from "@/lib/db/client";
 import { totalUsuarios } from "@/lib/db/bootstrap";
 
 export const dynamic = "force-dynamic";
@@ -8,10 +8,10 @@ export const dynamic = "force-dynamic";
  * Verificacao de saude do servico.
  *
  * Usada por monitoracao e por pipelines de deploy. Nao expoe dados do banco:
- * apenas se o acesso funciona, onde o banco foi aberto, se o armazenamento e
- * efemero e quantos usuarios existem.
+ * apenas se o acesso funciona, qual banco esta em uso, onde ele foi aberto,
+ * se o armazenamento e efemero e quantos usuarios existem.
  */
-export function GET() {
+export async function GET() {
   try {
     return NextResponse.json(
       {
@@ -19,9 +19,10 @@ export function GET() {
         servico: "vinculo",
         banco: {
           acessivel: true,
-          efemero: dbEhEfemero(),
-          origem: origemBanco(),
-          usuarios: totalUsuarios(),
+          driver: await driverDoBanco(),
+          efemero: await dbEhEfemero(),
+          origem: await origemBanco(),
+          usuarios: await totalUsuarios(),
         },
       },
       { headers: { "Cache-Control": "no-store" } },

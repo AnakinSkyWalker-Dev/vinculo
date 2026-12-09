@@ -50,19 +50,19 @@ export default async function PaginaAtendidos({
   const condicao = primeiroValor(sp.condicao) || "todos";
   const responsavel = primeiroValor(sp.responsavel);
 
-  const atendidos = listarAtendidos({
+  const atendidos = await listarAtendidos({
     busca: q,
     situacao,
     condicao,
     responsavelId: responsavel ? Number(responsavel) : undefined,
   });
 
-  const responsaveis = listarResponsaveis();
+  const responsaveis = await listarResponsaveis();
 
-  const totalAtendidos = contarAtendidos();
-  const ativos = contarAtendidosAtivos();
-  const percentualCompleto = percentualRegistrosCompletos();
-  const duplicidades = duplicidadesPossiveis().length;
+  const totalAtendidos = await contarAtendidos();
+  const ativos = await contarAtendidosAtivos();
+  const percentualCompleto = await percentualRegistrosCompletos();
+  const duplicidades = (await duplicidadesPossiveis()).length;
 
   const filtrando = Boolean(q) || situacao !== "todos" || condicao !== "todos" || Boolean(responsavel);
 

@@ -63,18 +63,21 @@ export default async function PaginaPainel() {
   const inicioMes = `${mesAtual}-01`;
   const fimMes = `${mesAtual}-31`;
 
-  const totalAtendidos = contarAtendidos();
-  const ativos = contarAtendidosAtivos();
-  const completos = percentualRegistrosCompletos();
-  const duplicidades = duplicidadesPossiveis().length;
-  const saldo = saldoPeriodo(inicioMes, fimMes);
-  const avisos = totalAvisosEnviados();
-  const alertas = itensEmAlerta();
-  const agenda = agendaDoDia(dataAtual);
-  const atendimentosMes = atendimentosPorMes(6);
-  const financeiroMes = financeiroPorMes(6);
-  const categorias = despesasPorCategoria(inicioMes, fimMes).slice(0, 6);
-  const comparacao = compararIndicadores();
+  const totalAtendidos = await contarAtendidos();
+  const ativos = await contarAtendidosAtivos();
+  const completos = await percentualRegistrosCompletos();
+  const duplicidades = (await duplicidadesPossiveis()).length;
+  const saldo = await saldoPeriodo(inicioMes, fimMes);
+  const avisos = await totalAvisosEnviados();
+  const alertas = await itensEmAlerta();
+  const agenda = await agendaDoDia(dataAtual);
+  const atendimentosMes = await atendimentosPorMes(6);
+  const financeiroMes = await financeiroPorMes(6);
+  const categorias = (await despesasPorCategoria(inicioMes, fimMes)).slice(0, 6);
+  const comparacao = await compararIndicadores();
+  const tempoResposta = await tempoMedioRespostaHoras();
+  const itensEmEstoque = await totalItensEmEstoque();
+  const alcanceFamilias = await mediaAlcanceFamilias();
 
   const totalAtendimentosMes = atendimentosMes.reduce((s, m) => s + m.total, 0);
   const realizadosMes = atendimentosMes.reduce((s, m) => s + m.realizados, 0);
@@ -363,8 +366,8 @@ export default async function PaginaPainel() {
       <p className="mt-8 rounded-xl border border-line bg-surface-muted/60 px-4 py-3 text-xs leading-relaxed text-fg-subtle">
         Este painel reún dados administrativos de apoio. Não substitui prontuários clínicos,
         sistemas oficiais do SUS ou decisões técnico-profissionais da equipe. Tempo médio de
-        resposta às famílias: {tempoMedioRespostaHoras()}h · Itens em estoque:{" "}
-        {totalItensEmEstoque()} · Média de alcance por comunicado: {mediaAlcanceFamilias()}.
+        resposta às famílias: {tempoResposta}h · Itens em estoque:{" "}
+        {itensEmEstoque} · Média de alcance por comunicado: {alcanceFamilias}.
       </p>
     </>
   );

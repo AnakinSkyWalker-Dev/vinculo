@@ -56,9 +56,9 @@ export async function POST(request: Request) {
 
   // Implantacao nova: garante que exista um usuario inicial configurado por
   // VINCULO_ADMIN_EMAIL / VINCULO_ADMIN_SENHA antes de tentar autenticar.
-  garantirUsuarioInicial();
+  await garantirUsuarioInicial();
 
-  const usuario = autenticar(email, senha);
+  const usuario = await autenticar(email, senha);
 
   if (!usuario) {
     registrarFalha(chave);
@@ -73,9 +73,9 @@ export async function POST(request: Request) {
   limparFalhas(chave);
 
   // Higiene do banco: sessoes expiradas sao removidas a cada login.
-  manutencaoPeriodica();
+  await manutencaoPeriodica();
 
-  const { token, expiraEm } = criarSessao(
+  const { token, expiraEm } = await criarSessao(
     usuario,
     request.headers.get("user-agent") ?? undefined,
   );

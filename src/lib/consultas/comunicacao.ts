@@ -63,11 +63,11 @@ export interface Destinatario {
 /* Agenda                                                                       */
 /* -------------------------------------------------------------------------- */
 
-export function listarEventos(filtro: {
+export async function listarEventos(filtro: {
   dataInicio?: string;
   dataFim?: string;
   tipo?: string;
-} = {}): EventoAgenda[] {
+} = {}): Promise<EventoAgenda[]> {
   const condicoes: string[] = [];
   const params: unknown[] = [];
 
@@ -92,13 +92,13 @@ export function listarEventos(filtro: {
      LEFT JOIN atendidos a ON a.id = e.atendido_id
      LEFT JOIN usuarios u ON u.id = e.usuario_id
      ${where}
-     ORDER BY e.data, e.hora_inicio
+     ORDER BY e.data, e.hora_inicio, e.id
      LIMIT 300`,
     ...params,
   );
 }
 
-export function eventosDoMes(ano: number, mes: number): EventoAgenda[] {
+export async function eventosDoMes(ano: number, mes: number): Promise<EventoAgenda[]> {
   const primeiro = `${ano}-${String(mes).padStart(2, "0")}-01`;
   const ultimo = `${ano}-${String(mes).padStart(2, "0")}-31`;
   return listarEventos({ dataInicio: primeiro, dataFim: ultimo });
@@ -108,15 +108,15 @@ export function eventosDoMes(ano: number, mes: number): EventoAgenda[] {
 /* Templates                                                                    */
 /* -------------------------------------------------------------------------- */
 
-export function listarTemplates(): Template[] {
-  return query<Template>("SELECT * FROM templates ORDER BY titulo");
+export async function listarTemplates(): Promise<Template[]> {
+  return query<Template>("SELECT * FROM templates ORDER BY titulo, id");
 }
 
 /* -------------------------------------------------------------------------- */
 /* Comunicações                                                                 */
 /* -------------------------------------------------------------------------- */
 
-export function listarComunicacoes(filtro: { status?: string; tipo?: string } = {}): Comunicacao[] {
+export async function listarComunicacoes(filtro: { status?: string; tipo?: string } = {}): Promise<Comunicacao[]> {
   const condicoes: string[] = [];
   const params: unknown[] = [];
   if (filtro.status && filtro.status !== "todos") {
@@ -136,7 +136,7 @@ export function listarComunicacoes(filtro: { status?: string; tipo?: string } = 
             (SELECT COUNT(*) FROM comunicacoes_destinatarios cd WHERE cd.comunicacao_id = c.id AND cd.status = 'respondido') AS respondidos
      FROM comunicacoes c LEFT JOIN usuarios u ON u.id = c.responsavel_id
      ${where}
-     ORDER BY c.criado_em DESC LIMIT 200`,
+     ORDER BY c.criado_em DESC, c.id DESC LIMIT 200`,
     ...params,
   );
 }
@@ -147,20 +147,20 @@ export function listarComunicacoes(filtro: { status?: string; tipo?: string } = 
  * Evita o N+1 da tela de comunicacao (uma consulta por comunicacao) e mantem
  * o agrupamento por comunicacao para a tabela.
  */
-export function listarDestinatariosPorComunicacao(
+export async function listarDestinatariosPorComunicacao(
   comunicacaoIds: number[],
-): Map<number, Destinatario[]> {
+): Promise<Map<number, Destinatario[]>> {
   const agrupados = new Map<number, Destinatario[]>();
   if (comunicacaoIds.length === 0) return agrupados;
 
   const marcadores = comunicacaoIds.map(() => "?").join(", ");
-  const registros = query<Destinatario & { comunicacao_id: number }>(
+  const registros = await query<Destinatario & { comunicacao_id: number }>(
     `SELECT cd.*, cd.comunicacao_id, r.nome AS responsavel_nome, r.telefone AS responsavel_telefone, r.vinculo,
             (SELECT a.nome FROM atendidos a WHERE a.responsavel_id = r.id AND a.situacao = 'ativo' LIMIT 1) AS nome_atendido
      FROM comunicacoes_destinatarios cd
      JOIN responsaveis r ON r.id = cd.responsavel_id
      WHERE cd.comunicacao_id IN (${marcadores})
-     ORDER BY r.nome`,
+     ORDER BY r.nome, cd.id`,
     ...comunicacaoIds,
   );
 
@@ -173,7 +173,7 @@ export function listarDestinatariosPorComunicacao(
 }
 
 /** Total de avisos efetivamente enviados no periodo (indicador 1.5.6). */
-export function totalAvisosEnviados(dataInicio?: string, dataFim?: string): number {
+export async function totalAvisosEnviados(dataInicio?: string, dataFim?: string): Promise<number> {
   const condicoes = ["c.status = 'enviado'"];
   const params: unknown[] = [];
   if (dataInicio) {
@@ -184,31 +184,31 @@ export function totalAvisosEnviados(dataInicio?: string, dataFim?: string): numb
     condicoes.push("c.data_envio <= ?");
     params.push(dataFim);
   }
-  return (
-    queryOne<{ total: number }>(
+  return Number(
+    (await queryOne<{ total: number }>(
       `SELECT COUNT(*) AS total FROM comunicacoes c WHERE ${condicoes.join(" AND ")}`,
       ...params,
-    )?.total ?? 0
+    ))?.total ?? 0,
   );
 }
 
 /** Resumo por canal, para o painel de comunicacao. */
-export function comunicacoesPorCanal(): { canal: string; total: number; enviados: number }[] {
+export async function comunicacoesPorCanal(): Promise<{ canal: string; total: number; enviados: number }[]> {
   return query<{ canal: string; total: number; enviados: number }>(
     `SELECT c.canal AS canal,
             COUNT(DISTINCT c.id) AS total,
             COUNT(DISTINCT CASE WHEN c.status = 'enviado' THEN c.id END) AS enviados
-     FROM comunicacoes c GROUP BY c.canal ORDER BY total DESC`,
+     FROM comunicacoes c GROUP BY c.canal ORDER BY total DESC, c.canal`,
   );
 }
 
 /** Media de destinatarios por comunicacao enviada (alcance das familias). */
-export function mediaAlcanceFamilias(): number {
-  const media = queryOne<{ media: number | null }>(
-    `SELECT AVG(qtd) AS media FROM (
+export async function mediaAlcanceFamilias(): Promise<number> {
+  const media = (await queryOne<{ media: number | null }>(
+    `SELECT CAST(AVG(qtd) AS DOUBLE PRECISION) AS media FROM (
        SELECT COUNT(*) AS qtd FROM comunicacoes_destinatarios
        WHERE comunicacao_id IN (SELECT id FROM comunicacoes WHERE status = 'enviado')
-       GROUP BY comunicacao_id)`,
-  )?.media;
-  return media ? Math.round(media * 10) / 10 : 0;
+       GROUP BY comunicacao_id) AS alcance`,
+  ))?.media;
+  return media ? Math.round(Number(media) * 10) / 10 : 0;
 }

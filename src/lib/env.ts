@@ -19,8 +19,25 @@ export const IS_PRODUCTION = NODE_ENV === "production";
  * Padrao: `data/vinculo.db` dentro da raiz do projeto. Relative ao ambiente,
  * um caminho absoluto pode ser usado para apontar para um disco persistente
  * (por exemplo, o volume montado em uma VPS).
+ *
+ * So e usado quando `DATABASE_URL` nao esta definida.
  */
 export const DB_PATH = process.env.VINCULO_DB_PATH;
+
+/**
+ * Endereco do banco PostgreSQL (Neon).
+ *
+ * Quando esta definida, o sistema passa a usar o PostgreSQL hospedado: os
+ * dados sobrevivem a novos deploys, ficam acessiveis de qualquer lugar e
+ * passam a ter backup gerenciado.
+ *
+ * Quando esta ausente, o sistema usa o SQLite local (`data/vinculo.db`),
+ * que e o modo da maquina da instituicao.
+ *
+ * Formato (o que o painel do Neon mostra em "Connection string"):
+ * `postgresql://USUARIO:SENHA@host/DATABASE?sslmode=require`
+ */
+export const DATABASE_URL = process.env.DATABASE_URL?.trim() ?? "";
 
 /**
  * Credenciais do usuario inicial, usadas SOMENTE quando o banco ainda nao

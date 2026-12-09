@@ -33,6 +33,9 @@ src/
     auth/                  <-- já pronto
   lib/
     db/client.ts           <-- run(), query(), queryOne(), transaction(), now(), today()
+                             (TODAS as funcoes sao ASYNC: await em todo uso)
+    db/banco.ts            <-- contrato da camada de dados (SQLite + PostgreSQL)
+    db/dialeto.ts          <-- traducao de SQL entre os dois bancos
     consultas/*.ts         <-- consultas de leitura
     acoes/*.ts             <-- Server Actions
     validacao/             <-- schemas zod + rótulos + sequências
@@ -118,6 +121,11 @@ export default async function Pagina({
 
 ### 5.3 Leitura
 Use sempre as funções de `@/lib/consultas/*`. Nunca toque o banco direto numa página.
+
+As consultas são **assíncronas** (o banco pode ser PostgreSQL, acessado pela
+rede): toda função de `@/lib/consultas/*` devolve `Promise` e precisa de
+`await`. A camada de dados (`@/lib/db/client.ts`) tem a mesma forma para os
+dois bancos — escreva o SQL uma vez, para os dois.
 
 ### 5.4 Escrita (Server Actions)
 Use sempre as Server Actions de `@/lib/acoes/*`. Todas já validam com zod,

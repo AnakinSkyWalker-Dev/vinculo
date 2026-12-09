@@ -82,9 +82,9 @@ export default async function PaginaDoacoes({
   const fim = dataFim || DATA_MAX;
   const periodoAtivo = Boolean(dataInicio || dataFim);
 
-  const doacoes = listarDoacoes({ tipo, status, dataInicio, dataFim, busca: q });
-  const totais = totaisDoacoes(inicio, fim);
-  const porTipo = doacoesPorTipo(inicio, fim);
+  const doacoes = await listarDoacoes({ tipo, status, dataInicio, dataFim, busca: q });
+  const totais = await totaisDoacoes(inicio, fim);
+  const porTipo = await doacoesPorTipo(inicio, fim);
 
   const dadosGrafico = porTipo.map((item) => ({
     rotulo: ROTULO_TIPO_DOACAO[item.tipo] ?? item.tipo,

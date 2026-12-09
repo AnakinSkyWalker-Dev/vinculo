@@ -23,7 +23,7 @@ Cada um tem um módulo correspondente no sistema.
 | 3 | **Comunicação e agenda** com falhas de comunicação com as famílias | **Agenda** que unifica eventos e atendimentos; **comunicação** multi-canal com modelos, lista de destinatários, acompanhamento de entrega (enviado/lido/respondido) e **QR Code** que abre o WhatsApp oficial com a mensagem pronta | `/agenda`, `/comunicacao` |
 | 4 | **Registros difíceis de manter atualizados** | Todo registro tem `criado_em`/`atualizado_em`, trilha de **auditoria** de ações, indicador de *registros completos* e painel de pendências | `/indicadores`, `/configuracoes` |
 | 5 | **Falta de recursos tecnológicos** nas atividades administrativas | A plataforma em si: painel, agenda, financeiro, estoque, comunicação e indicadores | todo o sistema |
-| 6 | **Limitação financeira** para aquisição e manutenção de equipamentos | Arquitetura **sem servidor e sem licença**: um único arquivo SQLite, roda no computador já existente da instituição, com **PWA instalável** nos celulares da equipe | stack, `docs/ARQUITETURA.md` |
+| 6 | **Limitação financeira** para aquisição e manutenção de equipamentos | Arquitetura **sem servidor e sem licença**: na máquina da instituição, um único arquivo SQLite; hospedada, PostgreSQL no plano gratuito do Neon — sem custo de licença em nenhum dos dois cenários, com **PWA instalável** nos celulares da equipe | stack, `docs/ARQUITETURA.md` |
 
 ### Indicadores de qualidade (seção 1.5.6 do relatório)
 
@@ -49,20 +49,32 @@ antes do piloto:
 | UI runtime | React / React DOM | 19.3.1 |
 | Linguagem | TypeScript | 7.0.2 |
 | Estilos | Tailwind CSS | 4.3.5 |
-| Banco de dados | `node:sqlite` (embutido no Node) | Node 26.14 |
+| Banco de dados | `node:sqlite` (embutido no Node) · PostgreSQL (Neon, API HTTP) | Node 26.14 · driver 1.2.2 |
 | Validação | Zod | 4.6.7 |
 | Autenticação | Sessão própria (scrypt + cookie httpOnly) | — |
 | Gráficos | Recharts | 3.11.3 |
 | Componentes | Radix UI (primitivos acessíveis) | 1.3–1.4 |
 | QR Code | qrcode.react | 4.2.0 |
 | Ícones | lucide-react | 1.89.0 |
-| Testes | Vitest (unitário) · Playwright (E2E) | 5.1.2 · 1.65.2 |
+| Testes | Vitest (unitário) · Playwright (E2E) · PGlite (PostgreSQL em WASM) | 5.1.2 · 1.65.2 · 0.6.3 |
 | Lint | Oxlint | 1.97.0 |
 
-**Por que `node:sqlite`?** Sem dependência nativa, sem compilação, sem binário
-externo: o banco é um arquivo `.db` que a instituição pode copiar para backup
-com um arrastar-e-soltar. Isso atende diretamente à limitação financeira
-apontada no diagnóstico.
+**Dois bancos, uma interface.** A camada de dados (`src/lib/db/`) fala com o
+**SQLite** e com o **PostgreSQL** (Neon) atrás do mesmo contrato, e um tradutor
+de dialeto (`dialeto.ts`) converte o SQL do sistema para o PostgreSQL — o
+código de negócio não sabe qual banco está embaixo. O driver é escolhido pelo
+ambiente: com `DATABASE_URL` definida, usa o PostgreSQL hospedado; sem ela,
+usa o SQLite local.
+
+**Por que `node:sqlite` na instituição?** Sem dependência nativa, sem
+compilação, sem binário externo: o banco é um arquivo `.db` que a instituição
+pode copiar para backup com um arrastar-e-soltar. Isso atende diretamente à
+limitação financeira apontada no diagnóstico.
+
+**Por que PostgreSQL na nuvem?** O SQLite em ambiente serverless é efêmero
+(cada deploy apaga os dados) e isolado (cada instância tem o seu `/tmp`). O
+PostgreSQLhospedado resolve os dois, com backup gerenciado. Detalhes em
+[`docs/MIGRACAO-POSTGRES.md`](docs/MIGRACAO-POSTGRES.md).
 
 ---
 
@@ -83,13 +95,18 @@ pnpm build
 pnpm start
 ```
 
-> **Onde rodar.** O banco é um arquivo SQLite. Na máquina da instituição ele
-> fica em `data/vinculo.db` e os dados persistem normalmente — esse é o
-> cenário de produção do projeto. Em hospedagem serverless (Vercel) o
-> diretório do projeto é somente leitura: o sistema cai para o diretório
-> temporário, funciona, e avisa na tela que o armazenamento é efêmero. O
-> passo a passo (incluindo como usar um volume persistente e como configurar
-> backup automático) está em [`docs/DEPLOY.md`](docs/DEPLOY.md).
+> **Onde rodar.** O sistema funciona nos dois cenários, e a escolha é do
+> ambiente:
+>
+> - **Na máquina da instituição** (sem `DATABASE_URL`): o banco é um arquivo
+>   SQLite em `data/vinculo.db` e os dados persistem normalmente. Zero custo,
+>   sem internet, backup copiando um arquivo.
+> - **Hospedado** (com `DATABASE_URL`): o sistema usa o PostgreSQL do
+>   [Neon](https://neon.tech). Os dados sobrevivem a novos deploys, ficam
+>   acessíveis de qualquer lugar e têm backup gerenciado.
+>
+> O passo a passo (ambiente local, Vercel, Neon e backup automático) está em
+> [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ### Contas de demonstração
 
@@ -119,8 +136,9 @@ pnpm start
 | `pnpm verify` | Lint + tipos + testes em uma única comando |
 | `pnpm test` | Testes unitários (Vitest) |
 | `pnpm test:e2e` | Teste end-to-end (Playwright, requer servidor rodando) |
-| `pnpm db:seed` | Popula o banco com dados de demonstração |
+| `pnpm db:seed` | Popula o banco com dados de demonstração (nos dois bancos) |
 | `pnpm db:reset` | Esvazia todas as tabelas |
+| `pnpm db:migrar` | Copia os dados do SQLite local para o PostgreSQL (Neon) |
 | `pnpm backup` | Gera cópia de segurança via linha de comando |
 | `pnpm icons` | Regera os ícones PNG do PWA |
 
@@ -152,8 +170,11 @@ A matriz completa está em `src/lib/rbac.ts` e é exibida na tela de Configuraç
 - **Consentimentos** por atendido: uso de imagem e tratamento de dados.
 - **Acesso por função**: cada equipe vê apenas o que precisa (princípio do menor privilégio).
 - **Trilha de auditoria**: toda escrita é registrada com autor, ação e data.
-- **Cópia de segurança**: botão no painel de configuração, usando a API nativa de
-  backup do SQLite (cópia consistente mesmo com o banco em uso).
+- **Cópia de segurança**: botão no painel de configuração. No SQLite, usa a API
+  nativa de backup (`VACUUM INTO` — cópia consistente mesmo com o banco em
+  uso); no PostgreSQL, gera um despejo em JSON das tabelas (a restauração
+  contínua é responsabilidade da plataforma, com snapshots e *point-in-time
+  recovery* do Neon).
 - **Documentos**: o sistema guarda a *referência* ao documento; o arquivo em si
   permanece no repositório oficial da instituição (ex.: Google Drive), evitando
   duplicar dados sensíveis.
@@ -186,7 +207,8 @@ vinculo/
 ├── docs/
 │   ├── CONTRATO.md          # convenções de UI e arquitetura
 │   ├── ARQUITETURA.md       # decisões técnicas e diagrama de dados
-│   ├── DEPLOY.md            # guia de implantação (local, Vercel, backup)
+│   ├── DEPLOY.md            # guia de implantação (local, Vercel, Neon, backup)
+│   ├── MIGRACAO-POSTGRES.md # migração para o PostgreSQL (Neon): o que foi feito e como usar
 │   └── telas/               # capturas de tela dos módulos (verificação visual)
 ├── e2e/
 │   └── smoke.spec.ts        # teste end-to-end do fluxo principal
@@ -197,7 +219,9 @@ vinculo/
 ├── scripts/
 │   ├── seed.ts              # dados fictícios de demonstração
 │   ├── reset.ts             # limpeza do banco
+│   ├── limpeza.ts           # limpeza compartilhada entre o seed e o reset
 │   ├── backup.ts            # backup por linha de comando
+│   ├── migrar-sqlite-para-postgres.ts  # cópia dos dados para o PostgreSQL
 │   └── gerar-icones.ts      # rasterização dos ícones da marca
 └── src/
     ├── app/
@@ -215,7 +239,7 @@ vinculo/
     │   ├── comuns/          # cabeçalho, KPIs, gráficos, acesso negado
     │   └── auth/            # formulário de login
     └── lib/
-        ├── db/              # client + schema + dados de demonstração + bootstrap do usuário inicial
+        ├── db/              # contrato + drivers (SQLite e PostgreSQL) + tradutor de dialeto + esquemas
         ├── consultas/       # leituras por módulo
         ├── acoes/           # Server Actions (com autorização no servidor)
         ├── auth/            # sessão (com e sem estado), senhas e autorização

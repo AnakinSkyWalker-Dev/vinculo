@@ -37,10 +37,10 @@ export async function salvarAtendido(
 
   const d = validado.data;
   const proximo =
-    (queryOne<{ total: number }>("SELECT COUNT(*) AS total FROM atendidos")?.total ?? 0) + 1;
+    (await (await queryOne<{ total: number }>("SELECT COUNT(*) AS total FROM atendidos"))?.total ?? 0) + 1;
   const codigo = gerarCodigo("ATD", proximo);
 
-  const resultado = run(
+  const resultado = await run(
     `INSERT INTO atendidos
       (codigo, nome, data_nascimento, sexo, condicao, cid, endereco, bairro, municipio, uf,
        telefone, email, responsavel_id, situacao, observacoes, consentimento_imagem,
@@ -65,7 +65,7 @@ export async function salvarAtendido(
     now(),
   );
 
-  registrarAuditoria(usuario, "criou", "atendido", resultado.lastInsertRowid, `${codigo} - ${d.nome}`);
+  await registrarAuditoria(usuario, "criou", "atendido", resultado.lastInsertRowid, `${codigo} - ${d.nome}`);
   revalidatePath("/atendidos");
   return { ok: true, mensagem: `${d.nome} cadastrado com o codigo ${codigo}.` };
 }
@@ -82,7 +82,7 @@ export async function atualizarAtendido(
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
-  run(
+  await run(
     `UPDATE atendidos SET nome = ?, data_nascimento = ?, sexo = ?, condicao = ?, cid = ?,
         endereco = ?, bairro = ?, telefone = ?, email = ?, responsavel_id = ?, situacao = ?,
         observacoes = ?, consentimento_imagem = ?, consentimento_lgpd = ?, atualizado_em = ?
@@ -105,7 +105,7 @@ export async function atualizarAtendido(
     id,
   );
 
-  registrarAuditoria(usuario, "atualizou", "atendido", id, d.nome);
+  await registrarAuditoria(usuario, "atualizou", "atendido", id, d.nome);
   revalidatePath("/atendidos");
   revalidatePath(`/atendidos/${id}`);
   return { ok: true, mensagem: "Cadastro atualizado." };
@@ -118,8 +118,8 @@ export async function alternarSituacaoAtendido(id: number, situacao: string): Pr
   if (!["ativo", "inativo", "egresso"].includes(situacao)) {
     return { ok: false, erro: "Situação inválida." };
   }
-  run("UPDATE atendidos SET situacao = ?, atualizado_em = ? WHERE id = ?", situacao, now(), id);
-  registrarAuditoria(usuario, "alterou situação", "atendido", id, situacao);
+  await run("UPDATE atendidos SET situacao = ?, atualizado_em = ? WHERE id = ?", situacao, now(), id);
+  await registrarAuditoria(usuario, "alterou situação", "atendido", id, situacao);
   revalidatePath("/atendidos");
   revalidatePath(`/atendidos/${id}`);
   return { ok: true, mensagem: "Situação atualizada." };
@@ -140,7 +140,7 @@ export async function salvarAtendimento(
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
-  const resultado = run(
+  const resultado = await run(
     `INSERT INTO atendimentos
       (atendido_id, usuario_id, tipo, data, hora_inicio, hora_fim, local, status, descricao, observacoes, criado_em)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -157,7 +157,7 @@ export async function salvarAtendimento(
     now(),
   );
 
-  registrarAuditoria(usuario, "criou", "atendimento", resultado.lastInsertRowid, `${d.tipo} em ${d.data}`);
+  await registrarAuditoria(usuario, "criou", "atendimento", resultado.lastInsertRowid, `${d.tipo} em ${d.data}`);
   revalidatePath("/atendimentos");
   return { ok: true, mensagem: "Atendimento registrado." };
 }
@@ -172,8 +172,8 @@ export async function atualizarStatusAtendimento(
   const permitidos = ["agendado", "realizado", "cancelado", "faltou"];
   if (!permitidos.includes(status)) return { ok: false, erro: "Status inválido." };
 
-  run("UPDATE atendimentos SET status = ? WHERE id = ?", status, id);
-  registrarAuditoria(usuario, "alterou status", "atendimento", id, status);
+  await run("UPDATE atendimentos SET status = ? WHERE id = ?", status, id);
+  await registrarAuditoria(usuario, "alterou status", "atendimento", id, status);
   revalidatePath("/atendimentos");
   return { ok: true, mensagem: "Status atualizado." };
 }
@@ -193,7 +193,7 @@ export async function salvarDocumento(
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
-  const resultado = run(
+  const resultado = await run(
     `INSERT INTO documentos (entidade_tipo, entidade_id, titulo, tipo, descricao, arquivo_url, usuario_id, criado_em)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     d.entidade_tipo,
@@ -206,7 +206,7 @@ export async function salvarDocumento(
     now(),
   );
 
-  registrarAuditoria(usuario, "criou", "documento", resultado.lastInsertRowid, d.titulo);
+  await registrarAuditoria(usuario, "criou", "documento", resultado.lastInsertRowid, d.titulo);
   revalidatePath("/documentos");
   return { ok: true, mensagem: "Documento registrado." };
 }

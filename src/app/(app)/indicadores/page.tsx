@@ -22,8 +22,8 @@ export default async function PaginaIndicadores() {
   // Indicadores agregam dados de toda a instituicao: acesso restrito.
   const usuario = await usuarioComPermissao("indicadores:ver");
   if (!usuario) return <AcessoNegado />;
-  const comparacao = compararIndicadores();
-  const historico = listarLinhaBase();
+  const comparacao = await compararIndicadores();
+  const historico = await listarLinhaBase();
 
   const comBase = comparacao.filter((c) => c.base !== null);
   const semBase = comparacao.filter((c) => c.base === null);

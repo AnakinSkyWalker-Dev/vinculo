@@ -1,91 +1,172 @@
-# Migração para PostgreSQL (Neon) — plano técnico
+# Migração para PostgreSQL (Neon) — implementada
 
-> Status: **planejado**. A execução depende de uma conta Neon (ver
-> "Preparação" abaixo). O sistema atual usa SQLite em arquivo único
-> (`node:sqlite`), que continua sendo o modo **da máquina da instituição**.
+> Status: **implementada**. A camada de dados fala com os dois bancos, o
+> mesmo SQL roda nos dois e a suíte de testes valida a paridade. Falta apenas
+> cadastrar a `DATABASE_URL` no ambiente hospedado (Neon) — ver a seção 3.
 
-## 1. Por que mudar (e quando não mudar)
+## 1. Por que dois bancos
 
 | Situação | Melhor opção |
 |---|---|
 | Máquina da instituição, sem servidor | **SQLite** (arquivo único, backup copiando um arquivo, zero custo, funciona sem internet) |
 | Aplicação na nuvem (Vercel) com dados que precisam sobreviver a deploy | **PostgreSQL no Neon** (persistência real, todas as instâncias veem o mesmo banco) |
-| Trabalho em campo sem internet | **SQLite local** + fila de sincronização (ver seção 5) |
+| Trabalho em campo sem internet | **SQLite local** + fila de sincronização (ver seção 8) |
 
-O SQLite na nuvem é o que produz os dois problemas que já custaram tempo:
+O SQLite na nuvem é o que produzia os dois problemas que já custaram tempo:
 armazenamento efêmero (cada deploy apaga os dados) e isolamento entre
 instâncias (cada instância tem o seu `/tmp`).
 
-## 2. Preparação (o que depende de você)
+A decisão final foi **não escolher um banco e sim os dois**, atrás de uma
+única interface: o mesmo código serve a máquina da instituição (sem custo,
+sem internet) e a aplicação hospedada (com dados persistentes).
+
+## 2. O que foi feito
+
+| Antes | Agora |
+|---|---|
+| `src/lib/db/client.ts` falava direto com o SQLite, de forma **síncrona** | `src/lib/db/client.ts` é uma **fachada assíncrona** que escolhe o driver pelo ambiente |
+| Um único esquema (`db/schema.ts`) | Dois esquemas equivalentes: `db/schema.ts` (SQLite) e `db/schema-postgres.ts` (PostgreSQL) |
+| SQL com dialeto SQLite em todo o código | SQL **portável**, traduzido para o PostgreSQL em um lugar só (`db/dialeto.ts`) |
+| `last_insert_rowid()` | `INSERT ... RETURNING id` |
+| Transação `BEGIN`/`COMMIT` | Transação em **lote** no PostgreSQL (`sql.transaction([...])`) |
+| Testes rodavam apenas no SQLite | Testes de **paridade**: o mesmo SQL e as mesmas consultas rodam nos dois bancos |
+
+### Arquivos novos
+
+| Arquivo | Papel |
+|---|---|
+| `src/lib/db/banco.ts` | Contrato `Banco` (a interface que o código de negócio conhece) |
+| `src/lib/db/dialeto.ts` | Tradutor SQLite → PostgreSQL |
+| `src/lib/db/sqlite.ts` | Driver SQLite (`node:sqlite`) |
+| `src/lib/db/postgres.ts` | Driver PostgreSQL (traduz o SQL e delega ao executor) |
+| `src/lib/db/neon.ts` | Executor que fala com o Neon pela API HTTP |
+| `src/lib/db/pglite.ts` | Executor do PGlite (usado **apenas nos testes**) |
+| `src/lib/db/schema-postgres.ts` | DDL do PostgreSQL (idempotente) |
+| `src/lib/db/migracao.ts` | Cópia de dados de um banco para outro |
+| `src/lib/db/dados-demo.ts` | Dados de demonstração (usados pelo seed e pelos testes) |
+| `scripts/migrar-sqlite-para-postgres.ts` | Comando `pnpm db:migrar` |
+
+### Como o driver é escolhido
+
+`DATABASE_URL` presente → **PostgreSQL** (Neon). Ausente → **SQLite** local
+(`data/vinculo.db`). Não existe flag: o comportamento segue o ambiente, e o
+mesmo build serve os dois cenários.
+
+O esquema do PostgreSQL é criado no primeiro acesso (idempotente), então não
+há passo manual de instalação.
+
+## 3. O que falta fazer (no painel do Neon e da Vercel)
 
 1. Criar uma conta no [Neon](https://neon.tech) (plano gratuito, sem cartão).
 2. Criar um projeto e **uma branch** (o Neon chama de branch; use a branch
-   `main`/`production`).
-3. Copiar a **connection string** (formato `postgresql://usuario:senha@host/db?sslmode=require`).
-4. No painel da Vercel, cadastrar a variável `DATABASE_URL` (Secret) no
-   ambiente Production — ou informar a string para que seja feito
-   automaticamente.
+   `main`/produção).
+3. Copiar a **connection string** (formato
+   `postgresql://usuario:senha@host/db?sslmode=require`).
+4. No painel da Vercel, cadastrar a variável `DATABASE_URL` como **Secret**
+   no ambiente **Production** (e também em *Preview*, se quiser testar).
+5. Fazer um novo deploy. O health check passa a responder
+   `"origem":"postgres"`, em vez de `"origem":"temporario"`.
 
-## 3. Forma da camada de dados
+Sem a `DATABASE_URL`, o sistema **continua funcionando** com o SQLite local —
+o deploy não quebra, apenas os dados ficam no armazenamento efêmero da
+instância.
 
-Hoje o app fala com o SQLite por funções **síncronas** (`query`, `queryOne`,
-`run`, `transaction`) em `src/lib/db/client.ts`. O Postgres é assíncrono por
-natureza (protocolo de rede), então a camada de dados precisa virar uma
-**interface assíncrona** com duas implementações:
+## 4. Diferenças de SQL resolvidas
 
-```ts
-export interface Banco {
-  query<T>(sql: string, ...params: unknown[]): Promise<T[]>;
-  queryOne<T>(sql: string, ...params: unknown[]): Promise<T | undefined>;
-  run(sql: string, ...params: unknown[]): Promise<{ changes: number; lastInsertRowid: number }>;
-  transaction<T>(fn: () => Promise<T>): Promise<T>;
-  close(): Promise<void>;
-}
-```
+O SQL do app é majoritariamente portátil; o que muda foi tratado no tradutor
+ou no driver:
 
-- `src/lib/db/sqlite.ts` — a implementação atual (SQLite), para a máquina da
-  instituição.
-- `src/lib/db/postgres.ts` — a implementação para o Neon, usando o protocolo
-  HTTP do Neon (`fetch` na API `POST /sql`): sem dependência nativa, sem
-  WebSocket, funciona em serverless.
-- `src/lib/db/index.ts` — escolhe a implementação pela variável de ambiente
-  (`DATABASE_URL` presente → Postgres; ausente → SQLite).
-
-A escolha é feita **uma vez**, no boot do processo, e as demais camadas
-(consultas, ações, páginas) passam a `await` as chamadas — mudança mecânica,
-sem mudança de comportamento.
-
-## 4. Diferenças de SQL a resolver
-
-O SQL do app é majoritariamente portátil; o que muda:
-
-| SQLite | PostgreSQL | Onde aparece |
+| SQLite | PostgreSQL | Onde |
 |---|---|---|
-| `?` (placeholder posicional) | `$1, $2, ...` | todas as consultas (traduzido pelo driver) |
-| `INSERT OR IGNORE` | `INSERT ... ON CONFLICT DO NOTHING` | `acoes/pessoas.ts`, `acoes/administracao.ts` |
-| `last_insert_rowid()` | `INSERT ... RETURNING id` | ações de criação |
-| `INTEGER PRIMARY KEY AUTOINCREMENT` | `GENERATED BY DEFAULT AS IDENTITY` | `db/schema.ts` |
-| `PRAGMA foreign_keys = ON` | ligado por padrão | `db/client.ts` |
-| `PRAGMA journal_mode = WAL` | padrão do Postgres | `db/client.ts` |
-| `date('now')` / `datetime('now')` | `CURRENT_DATE` / `now()` | consultas de indicadores |
-| `sqlite_master` | `information_schema` | scripts de manutenção |
+| `?` (placeholder posicional) | `$1, $2, ...` | tradutor (`dialeto.ts`) |
+| `LIKE` (sem distinção de caixa) | `ILIKE` | tradutor |
+| `datetime('now')` | `now()` | tradutor |
+| `julianday(x)` (dias desde 1970) | `EXTRACT(EPOCH FROM (x::timestamptz)) / 86400.0` | tradutor |
+| `INSERT OR IGNORE` | `INSERT ... ON CONFLICT DO NOTHING` | tradutor |
+| Nulos primeiro no `ORDER BY` crescente | `NULLS FIRST` explícito | tradutor (a ordem da agenda depende disso) |
+| `last_insert_rowid()` | `INSERT ... RETURNING id` | driver (`postgres.ts`) |
+| `INTEGER PRIMARY KEY AUTOINCREMENT` | `INTEGER GENERATED BY DEFAULT AS IDENTITY` | esquema do PostgreSQL |
+| `REAL` | `DOUBLE PRECISION` | esquema do PostgreSQL |
+| `PRAGMA foreign_keys = ON` | ligado por padrão | — |
+| `PRAGMA journal_mode = WAL` | padrão do Postgres | — |
+| `sqlite_master` | `information_schema` | — |
 
-O schema (`src/lib/db/schema.ts`) precisa de uma variante Postgres, com os
-tipos ajustados (`TEXT`, `TIMESTAMPTZ`, `NUMERIC`, `BOOLEAN`).
+Além do tradutor, cinco consultas do sistema precisaram ser reescritas para
+ficarem **portáteis** (não apenas traduzíveis): `HAVING COUNT(*) > 1` (o
+PostgreSQL não aceita apelido em `HAVING`), subconsulta em `FROM` com apelido
+(alias obrigatório), `GROUP BY i.id` reescrito como subconsulta, `ROW_NUMBER()`
+no lugar de `linhaBasePorChave`, e ordenações com desempate por `id` (sem
+desempate, a ordem pode diferir entre os dois bancos).
 
-## 5. Testes
+## 5. Transação: por que é um "lote"
 
-O Postgres pode ser testado **localmente, sem conta na nuvem**, com o
-[PGlite](https://pglite.dev) (PostgreSQL compilado para WebAssembly):
+A API HTTP do Neon não mantém sessão aberta entre chamadas: cada comando pode
+cair em uma máquina diferente. Manter `BEGIN`/`COMMIT` abertos seria
+impossível.
+
+Por isso, no PostgreSQL, a transação vira **um lote atômico**: os comandos
+são acumulados e enviados juntos (`sql.transaction([...])`), e o banco executa
+tudo dentro de uma transação — ou entra tudo, ou nada.
+
+Consequência prática: **o id gerado só existe depois do lote**. Por isso a
+gravação de uma comunicação grava o registro **fora** da transação e os
+destinatários **dentro**, com remoção compensatória se a segunda parte
+falhar (documentado em `src/lib/acoes/comunicacao.ts`).
+
+No SQLite, a transação clássica (`BEGIN`/`COMMIT`) continua como sempre.
+
+## 6. Como levar os dados que já existem
+
+O comando `pnpm db:migrar` copia as tabelas do SQLite local para o
+PostgreSQL, na ordem das dependências:
 
 ```bash
-pnpm add -D @electric-sql/pglite
+# 1. Defina o destino (no .env.local ou no ambiente):
+#    DATABASE_URL=postgresql://usuario:senha@host/banco?sslmode=require
+
+# 2. Copie (usa data/vinculo.db por padrão):
+pnpm db:migrar
+
+# 3. Para um arquivo específico:
+pnpm db:migrar caminho/para/banco.db
+
+# 4. Para sobrescrever o que já existe no destino:
+pnpm db:migrar -- --forcar
 ```
 
-Com ele, a suíte roda o schema e as consultas reais do app contra um
-Postgres de verdade — a migração é validada antes de tocar a nuvem.
+O que o script faz:
 
-## 6. Offline (fora do escopo desta etapa)
+- abre o SQLite de origem em modo **somente leitura**;
+- copia cada tabela em lotes de 200 linhas, dentro de uma transação;
+- **preserva as chaves originais**, para que as relações entre os registros
+  continuem valendo;
+- **reajusta as sequências de identidade** do PostgreSQL no final — sem isso,
+  o próximo registro receberia um id que já existe;
+- **não copia a tabela `sessoes`**: são credenciais temporárias, sem valor
+  depois da troca de servidor;
+- sem `--forcar`, tabelas que já têm dados no destino são preservadas e
+  listadas no relatório.
+
+Para um banco **novo** (sem dados para preservar), basta popular com os dados
+de demonstração: `pnpm db:seed` — o comando funciona nos dois bancos.
+
+## 7. Testes
+
+O PostgreSQL é testado **localmente, sem conta na nuvem**, com o
+[PGlite](https://pglite.dev) (PostgreSQL compilado para WebAssembly):
+
+| Arquivo | O que garante |
+|---|---|
+| `src/lib/db/dialeto.test.ts` | A tradução de SQL produz exatamente o esperado |
+| `src/lib/db/paridade.test.ts` | O mesmo SQL devolve o **mesmo resultado** nos dois bancos; a transação é atômica nos dois; os ids batem; a semeadura é idêntica |
+| `src/lib/db/migracao.test.ts` | A cópia de dados preserva as relações, ajusta as sequências e não leva as sessões |
+
+```bash
+pnpm exec vitest run src/lib/db/paridade.test.ts
+pnpm exec vitest run src/lib/db/migracao.test.ts
+```
+
+## 8. Offline (fora do escopo desta etapa)
 
 O pedido de "salvar offline e sincronizar depois" é pertinente, mas
 **localStorage não é a ferramenta certa**: é um armazenamento de texto, com
@@ -105,13 +186,15 @@ Proposta para a etapa seguinte:
    fonte de verdade e não existe "sincronizar" — o backup é a cópia do
    arquivo.
 
-## 7. Ordem de execução sugerida
+## 9. Limitações conhecidas
 
-1. Criar a conta Neon e obter a connection string.
-2. Extrair a interface `Banco`; SQLite continua funcionando (testes existentes
-   passam sem alteração de comportamento).
-3. Escrever a implementação Postgres + o schema Postgres, testando com PGlite.
-4. Corrigir o SQL específico (tabela da seção 4).
-5. Rodar a suíte inteira contra o PGlite e, em seguida, contra o Neon real.
-6. Cadastrar `DATABASE_URL` na Vercel e validar o deploy.
-7. (Etapa seguinte) Fila offline no IndexedDB.
+- **Sem transação aberta entre requisições** no PostgreSQL (limite da API
+  HTTP do Neon). Resolvido com lotes atômicos, ao custo de o id gerado só
+  existir depois do lote.
+- **O `sessoes` não acompanha a migração** — é o comportamento desejado.
+- **O backup no PostgreSQL é um despejo em JSON**, não um dump binário: a
+  restauração contínua é responsabilidade da plataforma (snapshots e
+  *point-in-time recovery* do Neon).
+- **O Neon exige conta**: a integração do marketplace da Vercel não está
+  disponível para esta instalação, então o banco precisa ser criado no painel
+  do Neon e a *connection string* copiada manualmente.

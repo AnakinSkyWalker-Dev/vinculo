@@ -28,8 +28,14 @@ projeto PIESC (APAE de Manoel Ribas).
 └──────────────────────┼───────────────────────────────────────┘
                        │
 ┌──────────────────────┴───────────────────────────────────────┐
-│  SQLite (node:sqlite) — arquivo único: data/vinculo.db        │
-│  15 tabelas · WAL · chaves estrangeiras ativas                │
+│  lib/db/ — uma interface, dois drivers                        │
+│  ┌────────────────────────┐  ┌──────────────────────────────┐  │
+│  │ SQLite (node:sqlite)  │  │ PostgreSQL (Neon, API HTTP)  │  │
+│  │ arquivo único · WAL    │  │ driver oficial · lote       │  │
+│  │ máquina da instituição │  │ transacional · na nuvem     │  │
+│  └────────────────────────┘  └──────────────────────────────┘  │
+│  Escolha pelo ambiente: DATABASE_URL presente → PostgreSQL     │
+│  15 tabelas · chaves estrangeiras ativas · mesmo SQL nos dois  │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -51,18 +57,41 @@ requisição. Habilitar cache de rotas exigiria barreiras `Suspense` em todos os
 pontos de leitura de cookie e não traria ganho real. A renderização dinâmica
 padrão é a escolha correta aqui.
 
-### 2.2 `node:sqlite` em vez de Prisma ou ORM externo
+### 2.2 Dois bancos, uma interface (`node:sqlite` + PostgreSQL/Neon)
 
-| Critério | `node:sqlite` | Prisma / Drizzle + driver nativo |
-|---|---|---|
-| Dependência nativa | Nenhuma (embutido no Node) | `better-sqlite3` exige binário ou compilação |
-| Instalação em computador da ONG | `npm install` sem toolchain | Pode falhar sem Visual Studio Build Tools |
-| Tamanho da dependência | ~0 KB | ~10–40 MB |
-| Cópia de segurança | Copiar 1 arquivo | Copiar 1 arquivo (o `.db`) |
+| Cenário | Banco | Onde | Por quê |
+|---|---|---|---|
+| Instituição, um computador, internet instável | SQLite (`node:sqlite`) | Arquivo único na máquina | Zero dependência nativa, zero custo, cópia de segurança é "copiar 1 arquivo" |
+| Vários usuários, acesso remoto | PostgreSQL (Neon) | Nuvem | Dados fora da máquina, backup automático, múltiplas instâncias do servidor |
 
-A limitação financeira apontada no diagnóstico torna a ausência de
-dependências nativas decisive: a equipe da instituição precisa conseguir
-instalar e manter o sistema sozinha.
+**A escolha é automática**: se `DATABASE_URL` estiver definida no ambiente,
+o sistema usa o PostgreSQL; se não estiver, usa o SQLite local. Não há flag
+para ligar e desligar — o comportamento segue o ambiente, e assim o mesmo
+build serve os dois cenários.
+
+Para isso existe uma única interface, `Banco` (`src/lib/db/banco.ts`), com
+`query`, `queryOne`, `run`, `transaction` e `executar`. O código de negócio
+nunca sabe qual banco está embaixo; ele fala SQL e a camada de dados resolve
+a diferença:
+
+- **Tradutor de dialeto** (`src/lib/db/dialeto.ts`) — converte o SQL escrito
+  no estilo SQLite para o equivalente no PostgreSQL: `?` → `$n`, `LIKE` →
+  `ILIKE`, `datetime('now')` → `now()`, `julianday()` → `EXTRACT(EPOCH FROM …)`,
+  `INSERT OR IGNORE` → `ON CONFLICT DO NOTHING`, e a ordem dos nulos
+  (`NULLS FIRST` / `NULLS LAST`) em todo `ORDER BY`.
+- **DDL duplo** — `src/lib/db/schema.ts` (SQLite) e
+  `src/lib/db/schema-postgres.ts` (PostgreSQL), ambos idempotentes e com as
+  mesmas 15 tabelas.
+- **Transação em lote** — a API HTTP do Neon não mantém sessão aberta entre
+  chamadas, então a transação vira **um lote atômico** de comandos
+  (`sql.transaction([...])`). No SQLite, permanece a transação clássica.
+
+**Por que não Prisma/Drizzle com driver nativo?** A limitação financeira
+apontada no diagnóstico torna a ausência de dependências nativas decisiva:
+`better-sqlite3` exige binário ou compilação e pode falhar sem Visual Studio
+Build Tools, e a equipe da instituição precisa conseguir instalar e manter o
+sistema sozinha. O `node:sqlite` já vem embutido no Node, e o acesso ao
+PostgreSQL usa o driver HTTP oficial da Neon, sem dependência nativa.
 
 ### 2.3 Autenticação própria em vez de biblioteca
 
@@ -100,7 +129,7 @@ Toda escrita passa por uma Server Action que:
 4. registra a ação na trilha de auditoria,
 5. invalida o cache das rotas afetadas (`revalidatePath`).
 
-O usuário nunca vê erro de SQL: receives mensagens de campo.
+O usuário nunca vê erro de SQL: recebe mensagens de campo.
 
 ### 2.5 Auditoria embutida
 
@@ -113,6 +142,12 @@ e dá rastreabilidade para a prestação de contas.
 O SQLite roda em modo **WAL**, então uma cópia ingênua do arquivo `.db`
 pode ficar inconsistente. O botão de backup usa `VACUUM INTO`, que produz
 uma cópia consistente **mesmo com o banco em uso**.
+
+No PostgreSQL, a cópia consistente é responsabilidade da plataforma: a Neon
+mantém *snapshots* automáticos e *point-in-time recovery*. O botão de backup
+do sistema, nesse caso, gera um **despejo em JSON** de todas as tabelas
+(`src/lib/backup.ts`), que serve como documento de prestação de contas e
+como fonte para recarregar um ambiente novo.
 
 ### 2.7 PWA em vez de aplicativo nativo
 
@@ -202,7 +237,7 @@ Toast de sucesso  +  tabela atualizada sem recarregar a página
 | Aspecto | Implementação |
 |---|---|
 | Senhas | scrypt + salt aleatório por usuário; comparação em tempo constante |
-| Sessão | Token aleatório de 32 bytes; apenas o **hash SHA-256** é gravado no banco |
+| Sessão | Cookie `httpOnly` assinado com HMAC-SHA256 (modo sem estado) ou token de 32 bytes com apenas o **hash SHA-256** gravado no banco (modo com banco) |
 | Cookie | `httpOnly`, `sameSite=lax`, `secure` em produção, expiração de 7 dias |
 | SQL | Exclusivamente **prepared statements** — nenhum concatenamento de entrada |
 | Autorização | Verificada no servidor em cada Server Action (`verificarPermissao` + RBAC) e em cada rota |
@@ -233,12 +268,16 @@ Definido no relatório (seção 1.5.5), e mantido no código:
 
 | Necessidade | Onde mexer |
 |---|---|
-| Novo campo em `atendidos` | `db/schema.ts` → `consultas/pessoas.ts` → `validacao/` → formulário |
+| Novo campo em `atendidos` | `db/schema.ts` **e** `db/schema-postgres.ts` → `consultas/pessoas.ts` → `validacao/` → formulário |
 | Novo módulo | rota em `src/app/(app)/<modulo>/` + `consultas/` + `acoes/` |
 | Nova permissão | `PERMISSOES` e `MATRIZ` em `src/lib/rbac.ts` |
 | Novo indicador | `CHAVES_INDICADOR` e `ROTULO_INDICADOR` em `validacao/` |
-| Novo papel | `PAPEIS`, `MATRIZ` em `rbac.ts` + `seed.ts` |
+| Novo papel | `PAPEIS`, `MATRIZ` em `rbac.ts` + `src/lib/db/dados-demo.ts` |
 | Nova cor da marca | `globals.css` → bloco `@theme` |
 
-Ao adicionar uma tabela, inclua o `CREATE TABLE` em `src/lib/db/schema.ts` (é
-idempotente) e o `DELETE FROM` correspondente em `scripts/reset.ts`.
+Ao adicionar uma tabela, inclua o `CREATE TABLE` em **ambos** os arquivos de
+esquema — `src/lib/db/schema.ts` (SQLite) e `src/lib/db/schema-postgres.ts`
+(PostgreSQL) —, ambos idempotentes, e o `DELETE FROM` correspondente em
+`scripts/reset.ts`. O teste de paridade
+(`src/lib/db/paridade.test.ts`) roda a mesma consulta nos dois bancos e falha
+se os resultados divergirem.

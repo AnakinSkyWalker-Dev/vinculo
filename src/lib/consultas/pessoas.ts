@@ -80,23 +80,23 @@ export interface Documento {
 /* Responsaveis                                                                */
 /* -------------------------------------------------------------------------- */
 
-export function listarResponsaveis(busca?: string): Responsavel[] {
+export async function listarResponsaveis(busca?: string): Promise<Responsavel[]> {
   if (busca && busca.trim()) {
     const termo = `%${normalizar(busca.trim())}%`;
     return query<Responsavel>(
       `SELECT * FROM responsaveis
        WHERE lower(nome) LIKE lower(?) OR replace(replace(lower(nome),'á','a'),'ç','c') LIKE ?
           OR telefone LIKE ?
-       ORDER BY nome`,
+       ORDER BY nome, id`,
       termo,
       termo,
       `%${busca.trim()}%`,
     );
   }
-  return query<Responsavel>("SELECT * FROM responsaveis ORDER BY nome");
+  return query<Responsavel>("SELECT * FROM responsaveis ORDER BY nome, id");
 }
 
-export function obterResponsavel(id: number): Responsavel | undefined {
+export async function obterResponsavel(id: number): Promise<Responsavel | undefined> {
   return queryOne<Responsavel>("SELECT * FROM responsaveis WHERE id = ?", id);
 }
 
@@ -112,7 +112,7 @@ export interface FiltroAtendidos {
   limit?: number;
 }
 
-export function listarAtendidos(filtro: FiltroAtendidos = {}): Atendido[] {
+export async function listarAtendidos(filtro: FiltroAtendidos = {}): Promise<Atendido[]> {
   const condicoes: string[] = [];
   const params: unknown[] = [];
 
@@ -146,14 +146,14 @@ export function listarAtendidos(filtro: FiltroAtendidos = {}): Atendido[] {
      FROM atendidos a
      LEFT JOIN responsaveis r ON r.id = a.responsavel_id
      ${where}
-     ORDER BY a.nome
+     ORDER BY a.nome, a.id
      LIMIT ?`,
     ...params,
     limite,
   );
 }
 
-export function obterAtendido(id: number): Atendido | undefined {
+export async function obterAtendido(id: number): Promise<Atendido | undefined> {
   return queryOne<Atendido>(
     `SELECT a.*, r.nome AS responsavel_nome, r.telefone AS responsavel_telefone,
             (SELECT COUNT(*) FROM atendimentos at WHERE at.atendido_id = a.id) AS total_atendimentos,
@@ -165,20 +165,20 @@ export function obterAtendido(id: number): Atendido | undefined {
   );
 }
 
-export function contarAtendidos(): number {
-  return queryOne<{ total: number }>("SELECT COUNT(*) AS total FROM atendidos")?.total ?? 0;
+export async function contarAtendidos(): Promise<number> {
+  return Number((await queryOne<{ total: number }>("SELECT COUNT(*) AS total FROM atendidos"))?.total ?? 0);
 }
 
-export function contarAtendidosAtivos(): number {
-  return (
-    queryOne<{ total: number }>(
+export async function contarAtendidosAtivos(): Promise<number> {
+  return Number(
+    (await queryOne<{ total: number }>(
       "SELECT COUNT(*) AS total FROM atendidos WHERE situacao = 'ativo'",
-    )?.total ?? 0
+    ))?.total ?? 0,
   );
 }
 
 /** Detecta possíveis duplicidades (mesmo nome normalizado e mesmo nascimento). */
-export function duplicidadesPossiveis(): Atendido[] {
+export async function duplicidadesPossiveis(): Promise<Atendido[]> {
   return query<Atendido>(
     `SELECT a.*, NULL AS responsavel_nome
      FROM atendidos a
@@ -186,27 +186,29 @@ export function duplicidadesPossiveis(): Atendido[] {
        SELECT lower(trim(nome)) AS nome_norm, data_nascimento, COUNT(*) AS qtd
        FROM atendidos
        GROUP BY nome_norm, data_nascimento
-       HAVING qtd > 1
+       HAVING COUNT(*) > 1
      ) d ON d.nome_norm = lower(trim(a.nome))
         AND (d.data_nascimento = a.data_nascimento OR a.data_nascimento IS NULL OR d.data_nascimento IS NULL)
-     ORDER BY a.nome`,
+     ORDER BY a.nome, a.id`,
   );
 }
 
 /** Percentual de registros com os campos essenciais preenchidos. */
-export function percentualRegistrosCompletos(): number {
-  const total =
-    queryOne<{ total: number }>("SELECT COUNT(*) AS total FROM atendidos")?.total ?? 0;
+export async function percentualRegistrosCompletos(): Promise<number> {
+  const total = Number(
+    (await queryOne<{ total: number }>("SELECT COUNT(*) AS total FROM atendidos"))?.total ?? 0,
+  );
   if (total === 0) return 0;
-  const completos =
-    queryOne<{ total: number }>(
+  const completos = Number(
+    (await queryOne<{ total: number }>(
       `SELECT COUNT(*) AS total FROM atendidos
        WHERE nome IS NOT NULL AND trim(nome) <> ''
          AND data_nascimento IS NOT NULL AND trim(data_nascimento) <> ''
          AND condicao IS NOT NULL AND trim(condicao) <> ''
          AND responsavel_id IS NOT NULL
          AND telefone IS NOT NULL AND trim(telefone) <> ''`,
-    )?.total ?? 0;
+    ))?.total ?? 0,
+  );
   return Math.round((completos / total) * 100);
 }
 
@@ -214,14 +216,14 @@ export function percentualRegistrosCompletos(): number {
 /* Atendimentos                                                                 */
 /* -------------------------------------------------------------------------- */
 
-export function listarAtendimentos(filtro: {
+export async function listarAtendimentos(filtro: {
   atendidoId?: number;
   status?: string;
   dataInicio?: string;
   dataFim?: string;
   tipo?: string;
   limite?: number;
-} = {}): Atendimento[] {
+} = {}): Promise<Atendimento[]> {
   const condicoes: string[] = [];
   const params: unknown[] = [];
 
@@ -254,7 +256,7 @@ export function listarAtendimentos(filtro: {
      JOIN atendidos a ON a.id = at.atendido_id
      LEFT JOIN usuarios u ON u.id = at.usuario_id
      ${where}
-     ORDER BY at.data DESC, at.hora_inicio DESC
+     ORDER BY at.data DESC, at.hora_inicio DESC, at.id DESC
      LIMIT ?`,
     ...params,
     filtro.limite ?? 300,
@@ -262,24 +264,24 @@ export function listarAtendimentos(filtro: {
 }
 
 /** Tempo medio de resposta a familias: horas entre o envio e a resposta registrada. */
-export function tempoMedioRespostaHoras(): number {
-  const media = queryOne<{ media: number | null }>(
-    `SELECT AVG((julianday(respondido_em) - julianday(enviado_em)) * 24) AS media
+export async function tempoMedioRespostaHoras(): Promise<number> {
+  const media = (await queryOne<{ media: number | null }>(
+    `SELECT CAST(AVG((julianday(respondido_em) - julianday(enviado_em)) * 24) AS DOUBLE PRECISION) AS media
      FROM comunicacoes_destinatarios
      WHERE enviado_em IS NOT NULL AND respondido_em IS NOT NULL`,
-  )?.media;
-  return media ? Math.round(media * 10) / 10 : 0;
+  ))?.media;
+  return media ? Math.round(Number(media) * 10) / 10 : 0;
 }
 
 /* -------------------------------------------------------------------------- */
 /* Documentos                                                                   */
 /* -------------------------------------------------------------------------- */
 
-export function listarDocumentos(filtro: {
+export async function listarDocumentos(filtro: {
   entidadeTipo?: string;
   entidadeId?: number;
   busca?: string;
-} = {}): Documento[] {
+} = {}): Promise<Documento[]> {
   const condicoes: string[] = [];
   const params: unknown[] = [];
 
@@ -306,7 +308,7 @@ export function listarDocumentos(filtro: {
      FROM documentos d
      LEFT JOIN usuarios u ON u.id = d.usuario_id
      ${where}
-     ORDER BY d.criado_em DESC
+     ORDER BY d.criado_em DESC, d.id DESC
      LIMIT 300`,
     ...params,
   );
@@ -314,10 +316,10 @@ export function listarDocumentos(filtro: {
 
 
 /** Agenda do dia: atendimentos + eventos, unificados. */
-export function agendaDoDia(data = today()) {
-  return {
-    atendimentos: listarAtendimentos({ dataInicio: data, dataFim: data }),
-    eventos: query<{
+export async function agendaDoDia(data = today()) {
+  const [atendimentos, eventos] = await Promise.all([
+    listarAtendimentos({ dataInicio: data, dataFim: data }),
+    query<{
       id: number;
       titulo: string;
       tipo: string;
@@ -331,5 +333,7 @@ export function agendaDoDia(data = today()) {
        FROM eventos_agenda WHERE data = ? ORDER BY hora_inicio`,
       data,
     ),
-  };
+  ]);
+
+  return { atendimentos, eventos };
 }

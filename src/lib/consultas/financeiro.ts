@@ -64,17 +64,27 @@ export interface MovimentoEstoque {
   usuario_nome?: string | null;
 }
 
+/**
+ * Arredonda um valor monetario para duas casas.
+ *
+ * A soma de valores de ponto flutuante acumula residuo (0,1 + 0,2 = 0,3000...).
+ * O arredondamento aqui mantem os totais iguais aos que a pessoa espera ver.
+ */
+function arredondar(valor: number): number {
+  return Math.round(valor * 100) / 100;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Doações                                                                     */
 /* -------------------------------------------------------------------------- */
 
-export function listarDoacoes(filtro: {
+export async function listarDoacoes(filtro: {
   tipo?: string;
   status?: string;
   dataInicio?: string;
   dataFim?: string;
   busca?: string;
-} = {}): Doacao[] {
+} = {}): Promise<Doacao[]> {
   const condicoes: string[] = [];
   const params: unknown[] = [];
 
@@ -112,7 +122,7 @@ export function listarDoacoes(filtro: {
   );
 }
 
-export function totaisDoacoes(dataInicio?: string, dataFim?: string) {
+export async function totaisDoacoes(dataInicio?: string, dataFim?: string) {
   const condicoes = ["status <> 'anulada'"];
   const params: unknown[] = [];
   if (dataInicio) {
@@ -124,7 +134,7 @@ export function totaisDoacoes(dataInicio?: string, dataFim?: string) {
     params.push(dataFim);
   }
   const where = `WHERE ${condicoes.join(" AND ")}`;
-  const linha = queryOne<{ total: number; financeira: number; count: number }>(
+  const linha = await queryOne<{ total: number; financeira: number; count: number }>(
     `SELECT COUNT(*) AS count,
             COALESCE(SUM(valor), 0) AS total,
             COALESCE(SUM(CASE WHEN tipo = 'financeira' THEN valor ELSE 0 END), 0) AS financeira
@@ -132,9 +142,9 @@ export function totaisDoacoes(dataInicio?: string, dataFim?: string) {
     ...params,
   );
   return {
-    total: linha?.total ?? 0,
-    financeira: linha?.financeira ?? 0,
-    quantidade: linha?.count ?? 0,
+    total: arredondar(Number(linha?.total ?? 0)),
+    financeira: arredondar(Number(linha?.financeira ?? 0)),
+    quantidade: Number(linha?.count ?? 0),
   };
 }
 
@@ -142,13 +152,13 @@ export function totaisDoacoes(dataInicio?: string, dataFim?: string) {
 /* Despesas                                                                     */
 /* -------------------------------------------------------------------------- */
 
-export function listarDespesas(filtro: {
+export async function listarDespesas(filtro: {
   categoria?: string;
   status?: string;
   dataInicio?: string;
   dataFim?: string;
   busca?: string;
-} = {}): Despesa[] {
+} = {}): Promise<Despesa[]> {
   const condicoes: string[] = [];
   const params: unknown[] = [];
 
@@ -186,7 +196,7 @@ export function listarDespesas(filtro: {
   );
 }
 
-export function totaisDespesas(dataInicio?: string, dataFim?: string) {
+export async function totaisDespesas(dataInicio?: string, dataFim?: string) {
   const condicoes = ["status <> 'anulada'"];
   const params: unknown[] = [];
   if (dataInicio) {
@@ -198,15 +208,18 @@ export function totaisDespesas(dataInicio?: string, dataFim?: string) {
     params.push(dataFim);
   }
   const where = `WHERE ${condicoes.join(" AND ")}`;
-  const linha = queryOne<{ total: number; count: number }>(
+  const linha = await queryOne<{ total: number; count: number }>(
     `SELECT COUNT(*) AS count, COALESCE(SUM(valor), 0) AS total FROM despesas ${where}`,
     ...params,
   );
-  return { total: linha?.total ?? 0, quantidade: linha?.count ?? 0 };
+  return {
+    total: arredondar(Number(linha?.total ?? 0)),
+    quantidade: Number(linha?.count ?? 0),
+  };
 }
 
 /** Despesas agrupadas por categoria (visao de prestacao de contas). */
-export function despesasPorCategoria(dataInicio?: string, dataFim?: string) {
+export async function despesasPorCategoria(dataInicio?: string, dataFim?: string) {
   const condicoes = ["status <> 'anulada'"];
   const params: unknown[] = [];
   if (dataInicio) {
@@ -220,13 +233,13 @@ export function despesasPorCategoria(dataInicio?: string, dataFim?: string) {
   return query<{ categoria: string; total: number; quantidade: number }>(
     `SELECT categoria, COALESCE(SUM(valor), 0) AS total, COUNT(*) AS quantidade
      FROM despesas WHERE ${condicoes.join(" AND ")}
-     GROUP BY categoria ORDER BY total DESC`,
+     GROUP BY categoria ORDER BY total DESC, categoria`,
     ...params,
   );
 }
 
 /** Doacoes agrupadas por forma/tipo (visao de prestacao de contas). */
-export function doacoesPorTipo(dataInicio?: string, dataFim?: string) {
+export async function doacoesPorTipo(dataInicio?: string, dataFim?: string) {
   const condicoes = ["status <> 'anulada'"];
   const params: unknown[] = [];
   if (dataInicio) {
@@ -240,40 +253,41 @@ export function doacoesPorTipo(dataInicio?: string, dataFim?: string) {
   return query<{ tipo: string; total: number; quantidade: number }>(
     `SELECT tipo, COALESCE(SUM(valor), 0) AS total, COUNT(*) AS quantidade
      FROM doacoes WHERE ${condicoes.join(" AND ")}
-     GROUP BY tipo ORDER BY total DESC`,
+     GROUP BY tipo ORDER BY total DESC, tipo`,
     ...params,
   );
 }
 
 /** Saldo do periodo = doacoes totais - despesas totais. */
-export function saldoPeriodo(dataInicio: string, dataFim: string) {
-  const entradas = totaisDoacoes(dataInicio, dataFim).total;
-  const saidas = totaisDespesas(dataInicio, dataFim).total;
-  return { entradas, saidas, saldo: entradas - saidas };
+export async function saldoPeriodo(dataInicio: string, dataFim: string) {
+  const entradas = (await totaisDoacoes(dataInicio, dataFim)).total;
+  const saidas = (await totaisDespesas(dataInicio, dataFim)).total;
+  return { entradas, saidas, saldo: arredondar(entradas - saidas) };
 }
 
 /* -------------------------------------------------------------------------- */
 /* Estoque                                                                      */
 /* -------------------------------------------------------------------------- */
 
-export function listarEstoque(): ItemEstoque[] {
+export async function listarEstoque(): Promise<ItemEstoque[]> {
   return query<ItemEstoque>(
-    `SELECT i.*,
-            COALESCE(SUM(CASE WHEN m.tipo = 'entrada' THEN m.quantidade ELSE -m.quantidade END), 0) AS quantidade_atual
+    `SELECT i.*, COALESCE(t.quantidade_atual, 0) AS quantidade_atual
      FROM itens_estoque i
-     LEFT JOIN movimentos_estoque m ON m.item_id = i.id
-     GROUP BY i.id
-     ORDER BY i.nome`,
+     LEFT JOIN (
+       SELECT item_id, SUM(CASE WHEN tipo = 'entrada' THEN quantidade ELSE -quantidade END) AS quantidade_atual
+       FROM movimentos_estoque
+       GROUP BY item_id
+     ) t ON t.item_id = i.id
+     ORDER BY i.nome, i.id`,
   );
 }
 
-export function itensEmAlerta(): ItemEstoque[] {
-  return listarEstoque().filter(
-    (item) => (item.quantidade_atual ?? 0) <= item.quantidade_minima,
-  );
+export async function itensEmAlerta(): Promise<ItemEstoque[]> {
+  const itens = await listarEstoque();
+  return itens.filter((item) => (item.quantidade_atual ?? 0) <= item.quantidade_minima);
 }
 
-export function listarMovimentos(filtro: { itemId?: number; limite?: number } = {}): MovimentoEstoque[] {
+export async function listarMovimentos(filtro: { itemId?: number; limite?: number } = {}): Promise<MovimentoEstoque[]> {
   const condicoes: string[] = [];
   const params: unknown[] = [];
   if (filtro.itemId) {
@@ -299,11 +313,11 @@ export function listarMovimentos(filtro: { itemId?: number; limite?: number } = 
  * O sistema nao controla custo unitario por item: a valoracao financeira
  * oficial permanece a cargo da administracao da instituicao.
  */
-export function totalItensEmEstoque(): number {
-  return (
-    queryOne<{ total: number }>(
+export async function totalItensEmEstoque(): Promise<number> {
+  return Number(
+    (await queryOne<{ total: number }>(
       `SELECT COALESCE(SUM(CASE WHEN m.tipo = 'entrada' THEN m.quantidade ELSE -m.quantidade END), 0) AS total
        FROM movimentos_estoque m`,
-    )?.total ?? 0
+    ))?.total ?? 0,
   );
 }

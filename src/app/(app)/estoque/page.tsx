@@ -43,10 +43,10 @@ export default async function PaginaEstoque() {
     );
   }
 
-  const itens = listarEstoque();
-  const alertas = itensEmAlerta();
-  const totalEmEstoque = totalItensEmEstoque();
-  const movimentos = listarMovimentos({ limite: 50 });
+  const itens = await listarEstoque();
+  const alertas = await itensEmAlerta();
+  const totalEmEstoque = await totalItensEmEstoque();
+  const movimentos = await listarMovimentos({ limite: 50 });
 
   const itensParaMovimento = itens.map((item) => ({
     id: item.id,

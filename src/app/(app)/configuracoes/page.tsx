@@ -25,7 +25,7 @@ export default async function PaginaConfiguracoes() {
   const usuario = await exigirUsuario();
   if (!ehPapel(usuario.papel, "direcao")) redirect("/painel");
 
-  const usuarios = query<{
+  const usuarios = await query<{
     id: number;
     nome: string;
     email: string;
@@ -36,7 +36,7 @@ export default async function PaginaConfiguracoes() {
     ultimo_acesso: string | null;
   }>("SELECT id, nome, email, papel, telefone, ativo, criado_em, ultimo_acesso FROM usuarios ORDER BY nome");
 
-  const auditoria = query<{
+  const auditoria = await query<{
     id: number;
     usuario_nome: string;
     acao: string;
@@ -46,14 +46,14 @@ export default async function PaginaConfiguracoes() {
     criado_em: string;
   }>("SELECT * FROM auditoria ORDER BY criado_em DESC LIMIT 40");
 
-  const backups = query<{
+  const backups = await query<{
     id: number;
     arquivo: string;
     tamanho: number | null;
     registrado_em: string;
   }>("SELECT * FROM backups ORDER BY registrado_em DESC LIMIT 10");
 
-  const estatisticas = queryOne<{
+  const estatisticas = await queryOne<{
     atendidos: number;
     atendimentos: number;
     doacoes: number;

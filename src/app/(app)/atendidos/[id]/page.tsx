@@ -37,16 +37,16 @@ export default async function PaginaDetalheAtendido({
   const identificador = Number(id);
   if (!Number.isFinite(identificador) || identificador <= 0) notFound();
 
-  const atendido = obterAtendido(identificador);
+  const atendido = await obterAtendido(identificador);
   if (!atendido) notFound();
 
-  const atendimentos = listarAtendimentos({ atendidoId: identificador });
+  const atendimentos = await listarAtendimentos({ atendidoId: identificador });
   const responsavel = atendido.responsavel_id
-    ? obterResponsavel(atendido.responsavel_id)
+    ? await obterResponsavel(atendido.responsavel_id)
     : undefined;
-  const documentos = listarDocumentos({ entidadeTipo: "atendido", entidadeId: identificador });
-  const responsaveis = listarResponsaveis();
-  const listaAtendidos = listarAtendidos({ limit: 200 });
+  const documentos = await listarDocumentos({ entidadeTipo: "atendido", entidadeId: identificador });
+  const responsaveis = await listarResponsaveis();
+  const listaAtendidos = await listarAtendidos({ limit: 200 });
 
   return (
     <>

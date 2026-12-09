@@ -37,7 +37,7 @@ export async function trocarMinhaSenha(
     return { ok: false, erro: "A nova senha deve ser diferente da atual." };
   }
 
-  const registro = queryOne<{ senha_hash: string }>(
+  const registro = await queryOne<{ senha_hash: string }>(
     "SELECT senha_hash FROM usuarios WHERE id = ?",
     usuario.id,
   );
@@ -45,22 +45,22 @@ export async function trocarMinhaSenha(
     return { ok: false, erro: "Senha atual incorreta." };
   }
 
-  run("UPDATE usuarios SET senha_hash = ? WHERE id = ?", gerarHashSenha(novaSenha), usuario.id);
+  await run("UPDATE usuarios SET senha_hash = ? WHERE id = ?", gerarHashSenha(novaSenha), usuario.id);
 
   // Encerra as outras sessoes (a atual continua valendo).
   const store = await cookies();
   const tokenAtual = store.get(COOKIE_NAME)?.value;
   if (tokenAtual) {
-    run(
+    await run(
       "DELETE FROM sessoes WHERE usuario_id = ? AND token_hash != ?",
       usuario.id,
       hashToken(tokenAtual),
     );
   } else {
-    run("DELETE FROM sessoes WHERE usuario_id = ?", usuario.id);
+    await run("DELETE FROM sessoes WHERE usuario_id = ?", usuario.id);
   }
 
-  registrarAuditoria(usuario, "alterou", "senha", usuario.id);
+  await registrarAuditoria(usuario, "alterou", "senha", usuario.id);
 
   return { ok: true, mensagem: "Senha alterada com sucesso." };
 }

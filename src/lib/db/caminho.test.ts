@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ehCaminhoEphemero, resolverCandidatos, type CandidatoBanco } from "./caminho";
-import { abrirBanco, abrirCandidato } from "./client";
+import { abrirBanco, abrirCandidato } from "./sqlite";
 
 /**
  * Regressao do deploy na Vercel: com `VINCULO_DB_PATH` apontando para um
