@@ -1,0 +1,44 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "nextjs", "import", "jsx-a11y"],
+  "env": {
+    "browser": true,
+    "node": true
+  },
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn",
+    "perf": "warn"
+  },
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "import/no-unassigned-import": "off",
+    "eslint/no-underscore-dangle": ["warn", { "allow": ["__vinculoDb"] }],
+    "jsx-a11y/prefer-tag-over-role": "warn"
+  },
+  "ignorePatterns": [
+    ".next",
+    "node_modules",
+    "out",
+    "build",
+    "coverage",
+    "playwright-report",
+    "test-results",
+    "next-env.d.ts"
+  ],
+  "overrides": [
+    {
+      "files": ["e2e/**/*.ts"],
+      "rules": {
+        "eslint/no-await-in-loop": "off",
+        "typescript/no-explicit-any": "off"
+      }
+    },
+    {
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        "typescript/no-explicit-any": "off"
+      }
+    }
+  ]
+}

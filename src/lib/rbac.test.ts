@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import {
+  papelPermite,
+  permissoesDoPapel,
+  ehPapel,
+  PAPEIS,
+  PERMISSOES,
+  type Papel,
+} from "@/lib/rbac";
+
+describe("matriz de permissoes (RBAC)", () => {
+  it("a direcao tem todas as permissoes", () => {
+    const permissoesDirecao = permissoesDoPapel("direcao");
+    expect(permissoesDirecao.length).toBe(PERMISSOES.length);
+    for (const permissao of PERMISSOES) {
+      expect(permissoesDirecao).toContain(permissao);
+    }
+  });
+
+  it("cada papel nao pode ter mais permissoes que a direcao", () => {
+    for (const papel of PAPEIS) {
+      expect(permissoesDoPapel(papel).length).toBeLessThanOrEqual(
+        permissoesDoPapel("direcao").length,
+      );
+    }
+  });
+
+  it("familia nao acessa dados financeiros nem de indicadores", () => {
+    expect(papelPermite("familia", "doacoes:ver")).toBe(false);
+    expect(papelPermite("familia", "despesas:ver")).toBe(false);
+    expect(papelPermite("familia", "indicadores:ver")).toBe(false);
+    expect(papelPermite("familia", "usuarios:editar")).toBe(false);
+  });
+
+  it("familia e doador nao podem alterar registros", () => {
+    for (const papel of ["familia", "doador"] as Papel[]) {
+      expect(papelPermite(papel, "atendidos:editar")).toBe(false);
+      expect(papelPermite(papel, "doacoes:editar")).toBe(false);
+      expect(papelPermite(papel, "atendimentos:editar")).toBe(false);
+    }
+  });
+
+  it("doador apenas visualiza as proprias doacoes", () => {
+    expect(papelPermite("doador", "doacoes:ver")).toBe(true);
+    expect(papelPermite("doador", "doacoes:editar")).toBe(false);
+    expect(papelPermite("doador", "comunicacao:ver")).toBe(true);
+  });
+
+  it("secretaria administra os tres modulos priorizados", () => {
+    expect(papelPermite("secretaria", "atendidos:editar")).toBe(true);
+    expect(papelPermite("secretaria", "doacoes:editar")).toBe(true);
+    expect(papelPermite("secretaria", "despesas:editar")).toBe(true);
+    expect(papelPermite("secretaria", "comunicacao:enviar")).toBe(true);
+  });
+
+  it("professor registra atendimentos mas nao mexe no financeiro", () => {
+    expect(papelPermite("pedagogico", "atendimentos:editar")).toBe(true);
+    expect(papelPermite("pedagogico", "doacoes:editar")).toBe(false);
+    expect(papelPermite("pedagogico", "despesas:editar")).toBe(false);
+  });
+
+  it("somente a direcao gerencia o sistema", () => {
+    for (const papel of PAPEIS) {
+      expect(papelPermite(papel, "configuracoes:gerenciar")).toBe(papel === "direcao");
+    }
+  });
+
+  it("ehPapel funciona com valores nulos", () => {
+    expect(ehPapel(null, "direcao")).toBe(false);
+    expect(ehPapel(undefined, "direcao")).toBe(false);
+    expect(ehPapel("direcao", "direcao")).toBe(true);
+    expect(ehPapel("secretaria", "direcao")).toBe(false);
+    expect(ehPapel("secretaria", "direcao", "secretaria")).toBe(true);
+  });
+});

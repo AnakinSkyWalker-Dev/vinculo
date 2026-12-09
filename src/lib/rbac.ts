@@ -1,0 +1,158 @@
+/**
+ * Matriz de permissoes (RBAC) do Vínculo.
+ *
+ * Cada papel recebe um conjunto de permissoes no formato `recurso:acao`.
+ * A matriz reflete o organograma real da APAE de Manoel Ribas e o principio do
+ * relatorio: controle de acesso por funcao, com o minimo necessario para
+ * cada equipe executar seu trabalho.
+ */
+
+export const PERMISSOES = [
+  // Painel e indicadores
+  "painel:ver",
+  "indicadores:ver",
+  "indicadores:gerenciar",
+
+  // Modulo 1 — Registros administrativos
+  "atendidos:ver",
+  "atendidos:editar",
+  "atendidos:excluir",
+  "atendimentos:ver",
+  "atendimentos:editar",
+  "documentos:ver",
+  "documentos:editar",
+
+  // Modulo 2 — Doacoes, despesas e estoque
+  "doacoes:ver",
+  "doacoes:editar",
+  "despesas:ver",
+  "despesas:editar",
+  "estoque:ver",
+  "estoque:editar",
+  "prestacao_contas:ver",
+
+  // Modulo 3 — Agenda e comunicacao
+  "agenda:ver",
+  "agenda:editar",
+  "comunicacao:ver",
+  "comunicacao:editar",
+  "comunicacao:enviar",
+
+  // Administracao
+  "usuarios:ver",
+  "usuarios:editar",
+  "backup:gerenciar",
+  "auditoria:ver",
+  "configuracoes:gerenciar",
+] as const;
+
+export type Permissao = (typeof PERMISSOES)[number];
+
+export const PAPEIS = [
+  "direcao",
+  "secretaria",
+  "pedagogico",
+  "saude",
+  "familia",
+  "doador",
+] as const;
+
+export type Papel = (typeof PAPEIS)[number];
+
+export const PAPEL_ROTULO: Record<Papel, string> = {
+  direcao: "Direção",
+  secretaria: "Secretaria",
+  pedagogico: "Equipe Pedagógica",
+  saude: "Equipe Multiprofissional",
+  familia: "Família",
+  doador: "Doador",
+};
+
+export const PAPEL_DESCRICAO: Record<Papel, string> = {
+  direcao: "Acesso integral a todos os módulos, configurações e relatórios.",
+  secretaria: "Registros administrativos, agenda, comunicação e doações.",
+  pedagogico: "Prontuários de atendimento, agenda e documentação pedagógica.",
+  saude: "Atendimentos multiprofissionais e agenda clínica.",
+  familia: "Acesso restrito aos próprios dados e comunicados da instituição.",
+  doador: "Acesso aos próprios dados de doação e aos canais de comunicação.",
+};
+
+const TODAS = (): Set<Permissao> => new Set(PERMISSOES);
+
+const MATRIZ: Record<Papel, Set<Permissao>> = {
+  direcao: TODAS(),
+
+  secretaria: new Set<Permissao>([
+    "painel:ver",
+    "indicadores:ver",
+    "atendidos:ver",
+    "atendidos:editar",
+    "atendimentos:ver",
+    "documentos:ver",
+    "documentos:editar",
+    "doacoes:ver",
+    "doacoes:editar",
+    "despesas:ver",
+    "despesas:editar",
+    "estoque:ver",
+    "estoque:editar",
+    "prestacao_contas:ver",
+    "agenda:ver",
+    "agenda:editar",
+    "comunicacao:ver",
+    "comunicacao:editar",
+    "comunicacao:enviar",
+    "usuarios:ver",
+    "backup:gerenciar",
+  ]),
+
+  pedagogico: new Set<Permissao>([
+    "painel:ver",
+    "atendidos:ver",
+    "atendidos:editar",
+    "atendimentos:ver",
+    "atendimentos:editar",
+    "documentos:ver",
+    "documentos:editar",
+    "agenda:ver",
+    "agenda:editar",
+    "comunicacao:ver",
+    "comunicacao:editar",
+    "comunicacao:enviar",
+  ]),
+
+  saude: new Set<Permissao>([
+    "painel:ver",
+    "atendidos:ver",
+    "atendimentos:ver",
+    "atendimentos:editar",
+    "documentos:ver",
+    "agenda:ver",
+    "agenda:editar",
+    "comunicacao:ver",
+  ]),
+
+  familia: new Set<Permissao>([
+    "atendidos:ver",
+    "agenda:ver",
+    "comunicacao:ver",
+  ]),
+
+  doador: new Set<Permissao>([
+    "doacoes:ver",
+    "comunicacao:ver",
+  ]),
+};
+
+export function permissoesDoPapel(papel: Papel): Permissao[] {
+  return [...MATRIZ[papel]];
+}
+
+export function papelPermite(papel: Papel, permissao: Permissao): boolean {
+  return MATRIZ[papel].has(permissao);
+}
+
+export function ehPapel(papel: string | null | undefined, ...esperados: Papel[]): boolean {
+  if (!papel) return false;
+  return esperados.includes(papel as Papel);
+}

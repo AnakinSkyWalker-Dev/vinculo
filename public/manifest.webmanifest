@@ -1,0 +1,61 @@
+{
+  "name": "Vínculo — Gestão e Comunicação | APAE de Manoel Ribas",
+  "short_name": "Vínculo",
+  "description": "Sistema de gestão administrativa e comunicação da APAE de Manoel Ribas: registros de atendidos, atendimentos, doações, despesas, estoque, agenda, comunicação com famílias e indicadores de desempenho.",
+  "id": "/painel",
+  "start_url": "/painel",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f7fc",
+  "theme_color": "#4a38d8",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "categories": ["productivity", "education", "business"],
+  "icons": [
+    {
+      "src": "/brand/vinculo-icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/vinculo-icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/vinculo-icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/brand/vinculo-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Painel",
+      "short_name": "Painel",
+      "description": "Visão consolidada do dia",
+      "url": "/painel"
+    },
+    {
+      "name": "Novo atendimento",
+      "short_name": "Atendimentos",
+      "description": "Registrar atendimento",
+      "url": "/atendimentos"
+    },
+    {
+      "name": "Comunicação",
+      "short_name": "Comunicação",
+      "description": "Enviar aviso às famílias",
+      "url": "/comunicacao"
+    }
+  ]
+}

@@ -1,0 +1,196 @@
+# Vínculo — Contrato de implementação (leia antes de codar)
+
+Este documento define o contrato compartilhado entre os módulos do sistema.
+Qualquer módulo novo DEVE seguir exatamente estas regras para manter
+consistência visual, técnica e de acessibilidade.
+
+---
+
+## 1. Contexto do projeto
+
+Sistema de gestão administrativa e comunicação para a **APAE de Manoel Ribas** (PR).
+Problema real: registros administrativos dispersos, controle de doações/despesas sem
+organização, falhas de comunicação com famílias, e limitação financeira para
+ferramentas. O sistema **não substitui prontuário clínico, sistemas oficiais do
+SUS (CNES) nem decisões técnico-profissionais** — é apoio administrativo.
+
+Stack: **Next.js 16.5.1 (App Router) + React 19.3.1 + TypeScript 5.9 + Tailwind CSS 4.3.5 + node:sqlite**.
+
+---
+
+## 2. Estrutura de pastas (NÃO alterar)
+
+```
+src/
+  app/
+    (app)/                 <-- grupo de rotas autenticadas; layout já existe
+      <rota>/page.tsx
+    login/page.tsx         <-- já pronto
+    api/auth/...           <-- já pronto
+  components/
+    ui/                    <-- primitivos prontos (NÃO modificar)
+    layout/                <-- shell pronto (NÃO modificar)
+    auth/                  <-- já pronto
+  lib/
+    db/client.ts           <-- run(), query(), queryOne(), transaction(), now(), today()
+    consultas/*.ts         <-- consultas de leitura
+    acoes/*.ts             <-- Server Actions
+    validacao.ts           <-- schemas zod + rótulos
+    rbac.ts                <-- permissões
+    utils.ts               <-- cn(), formatadores
+```
+
+**Regra de propriedade de arquivos**: cada módulo é dono apenas das rotas sob
+`src/app/(app)/<sua-rota>/`. É proibido alterar arquivos de outro módulo,
+`src/components/ui/*`, `src/components/layout/*` ou `src/lib/*`. Se precisar de
+um novo primitivo, crie-o dentro da sua própria rota em `components/` local.
+
+---
+
+## 3. Primitivos de UI disponíveis
+
+De `@/components/ui/button`:
+- `Button` — props: `variant` (`primary|secondary|ghost|outline|danger|success|link`),
+  `size` (`sm|md|lg|icon|icon-sm`), `loading`, `asChild`.
+
+De `@/components/ui/card`:
+- `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`.
+
+De `@/components/ui/badge`:
+- `Badge` — prop `variante`: `neutro|info|sucesso|atencao|perigo|marca|teal|ambar`.
+- `Dot` — prop `tone`: `ok|warn|bad|idle`.
+
+De `@/components/ui/input`:
+- `Input`, `Textarea`, `Select`, `Field`, `Label`, `Checkbox`, `Switch`.
+  `Field` props: `label`, `htmlFor`, `error`, `hint`, `required`.
+
+De `@/components/ui/dialog`:
+- `Dialog`, `DialogTrigger`, `DialogContent` (prop `size`: `sm|md|lg|xl`),
+  `DialogHeader`, `DialogBody`, `DialogFooter`, `DialogTitle`, `DialogDescription`.
+
+De `@/components/ui/table`:
+- `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`,
+  `TableCaption`, `TableEmpty` (props: `colSpan`, `title`, `description`, `action`).
+
+De `@/components/ui/empty-state`:
+- `EmptyState` — props: `icon`, `title`, `description`, `action`.
+
+Ícones: `lucide-react`. Gráficos: `recharts` (use somente em Client Components).
+
+---
+
+## 4. Paleta e classes utilitárias (Tailwind 4 — tokens do `globals.css`)
+
+Cores: `brand-*` (violeta indigo), `teal-*`, `amber-*`, `ink-*`.
+Semânticas: `bg-canvas`, `bg-surface`, `bg-surface-muted`, `bg-surface-raised`,
+`border-line`, `border-line-strong`, `text-fg`, `text-fg-muted`, `text-fg-subtle`,
+`bg-brand-600`, `text-brand-700`, `bg-success-bg`, `text-success`,
+`bg-warning-bg`, `text-warning`, `bg-danger-bg`, `text-danger`, `bg-info-bg`, `text-info`.
+
+Utilitários: `.card`, `.glass`, `.brand-gradient`, `.brand-text`, `.skeleton`,
+`.skip-link`, `.text-balance`, `.text-pretty`, `.tabular`.
+
+Tema escuro é automático via `data-theme="dark"` — **nunca** conditionally renderizar
+por tema no servidor.
+
+---
+
+## 5. Padrões obrigatórios
+
+### 5.1 Server Components por padrão
+Páginas (`page.tsx`) são Server Components. Use `"use client"` apenas em
+componentes interativos isolados (formulários, filtros, modais, abas).
+
+### 5.2 Props assíncronas (Next.js 16)
+```tsx
+export default async function Pagina({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { id } = await params;
+  const sp = await searchParams;
+  ...
+}
+```
+
+### 5.3 Leitura
+Use sempre as funções de `@/lib/consultas/*`. Nunca toque o banco direto numa página.
+
+### 5.4 Escrita (Server Actions)
+Use sempre as Server Actions de `@/lib/acoes/*`. Todas já validam com zod,
+registram auditoria e chamam `revalidatePath`.
+
+Padrão de formulário com `useActionState`:
+```tsx
+const [estado, formAction, pending] = useActionState(salvarAlgo, {
+  ok: false, erro: "",
+} as ResultadoAcao);
+```
+Erros por campo vêm em `estado.campos?.[nomeDoCampo]`.
+
+### 5.5 Formulários
+- Todo campo tem `<label htmlFor>` (use `Field`).
+- `name` igual à chave do schema.
+- Checkbox usa `value="on"` e o zod faz `z.coerce.boolean()` — **checkboxes
+  desmarcados não são enviados**; use `defaultChecked` do `Input` e NÃO confie
+  em `z.coerce.boolean()` para desmarcado. Padrão seguro: input hidden com
+  `name="X"` e `value="false"` + checkbox com `name="X"` `value="true"`, ou
+  trate `undefined` como `false` explicitamente no action.
+- Botão de envio com `loading={pending}`.
+
+### 5.6 Acessibilidade (WCAG 2.2) — obrigatório
+- `aria-label` em botões só com ícone.
+- Tabelas com `<TableHead scope="col">`.
+- Estados de foco visíveis (o `globals.css` já define `:focus-visible`).
+- Alvos de toque ≥ 44px em telas pequenas (classe `tap-target`).
+- Use `role="alert"` para mensagens de erro.
+- `prefers-reduced-motion` já é respeitado globalmente.
+- Nunca use cor como único indicador de estado — sempre pareie com texto/ícone.
+
+### 5.7 Responsividade
+- Sidebar fixa em `lg`, drawer no mobile (já implementado no shell).
+- Tabelas: horizontal scroll é aceitável (`Table` já envolve em `overflow-x-auto`).
+- Grade de KPIs: `grid gap-4 sm:grid-cols-2 xl:grid-cols-4`.
+- Formulários: `grid gap-4 sm:grid-cols-2`.
+
+### 5.8 Estado vazio
+Toda listagem usa `TableEmpty` ou `EmptyState` — nunca uma tabela vazia sem feedback.
+
+---
+
+## 6. Cores de status (mapeamento semântico)
+
+| Situação | Badge `variante` |
+|---|---|
+| ativo / realizado / confirmada / paga / enviado / lido / respondido | `sucesso` |
+| inativo / registrado / agendado / pendente | `neutro` |
+| egresso / cancelado / anulada / falhou | `perigo` |
+| atenção / rascunho | `atencao` |
+| marca / destaque | `marca` |
+
+---
+
+## 7. Rotulos PT-BR
+
+Todos os rótulos já existem em `@/lib/validacao.ts`. **Não duplique**: importe
+`rotuloSexo`, `rotuloCondicao`, `rotuloSituacao`, `rotuloTipoAtendimento`,
+`rotuloStatusAtendimento`, `rotuloTipoDoacao`, `rotuloDoadorTipo`,
+`rotuloStatusDoacao`, `rotuloCategoriaDespesa`, `rotuloStatusDespesa`,
+`rotuloFormaPagamento`, `rotuloTipoEvento`, `rotuloTipoComunicacao`,
+`rotuloCanal`, `rotuloStatusComunicacao`, `rotuloStatusDestinatario`.
+
+Formatadores em `@/lib/utils`: `formatarMoeda`, `formatarNumero`, `formatarData`,
+`formatarDataHora`, `iniciais`, `calcularIdade`, `linkWhatsApp`, `aplicarVariaveis`.
+
+---
+
+## 8. Idioma
+
+Interface 100% em **português do Brasil**. Use acentuação correta em textos
+exibidos ao usuário ("Doações", "Despesas", "Responsável", "Atendimentos",
+"Comunicação", "Agenda", "Estoque", "Configurações"). Nomes de código,
+variáveis e tabelas no banco permanecem **sem acento** (ex.: `doacoes`,
+`responsavel_id`).
