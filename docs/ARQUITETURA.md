@@ -23,7 +23,7 @@ projeto PIESC (APAE de Manoel Ribas).
 │          │                   │                                 │
 │  ┌───────┴───────────────────┴─────────┐                       │
 │  │  lib/rbac.ts  ·  lib/validacao/                       │                       │
-│  │  lib/auth.ts  (sessão + auditoria)  │                       │
+│  │  lib/auth/  (sessão + senhas + auditoria)  │                       │
 │  └───────────────────┬─────────────────┘                       │
 └──────────────────────┼───────────────────────────────────────┘
                        │
@@ -66,15 +66,30 @@ instalar e manter o sistema sozinha.
 
 ### 2.3 Autenticação própria em vez de biblioteca
 
-A autenticação é um cookie `httpOnly` + tabela `sessoes`, com senha em
-**scrypt** e salt por usuário, e comparação em tempo constante
-(`timingSafeEqual`). Uma biblioteca pronta adicionaria dependências e um
-modelo de sessão mais difícil de auditar por um avaliador do PIESC — o
-código é curto e verificável.
+A autenticação é um cookie `httpOnly`, com senha em **scrypt** e salt por
+usuário, e comparação em tempo constante (`timingSafeEqual`). Uma biblioteca
+pronta adicionaria dependências e um modelo de sessão mais difícil de auditar
+por um avaliador do PIESC — o código é curto e verificável.
+
+A sessão tem dois modos, escolhidos pelo ambiente:
+
+| Modo | Quando | Onde a sessão vive |
+|---|---|---|
+| No banco | Máquina da instituição (padrão) | Tabela `sessoes` |
+| Sem estado | Serverless com mais de uma instância (`VINCULO_SESSION_SECRET`) | No próprio cookie, assinado por HMAC-SHA256 |
+
+O motivo do segundo modo: em serverless cada instância tem o seu próprio
+diretório temporário, então uma sessão guardada no banco desapareceria na
+troca de instância e a pessoa voltaria para a tela de login sem nenhuma
+mensagem de erro. Com a sessão assinada, qualquer instância reconhece o
+cookie. O banco continua sendo a fonte de verdade quando o usuário existe
+nele — mudança de papel e desativação passam a valer na hora.
 
 A **matriz de permissões** (`src/lib/rbac.ts`) é declarativa: cada papel
 recebe um conjunto de `recurso:acao`. É fácil ler, fácil de auditar e de
-exibir na tela de configuração.
+exibir na tela de configuração. A `direcao` é o nível mais alto: executa
+qualquer ação, inclusive permissões futuras que ainda não entram no catálogo,
+de modo que uma permissão nova não exige mexer na matriz.
 
 ### 2.4 Server Actions + Zod
 
