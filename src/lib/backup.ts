@@ -1,6 +1,6 @@
-import { copyFileSync, mkdirSync, existsSync, statSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { db, getDbPath, now, run } from "@/lib/db/client";
+import { db, now, run } from "@/lib/db/client";
 
 const BACKUP_DIR = path.join(process.cwd(), "data", "backups");
 
@@ -41,14 +41,4 @@ export function criarBackup(): { ok: true; arquivo: string; tamanho: number } | 
       erro: erro instanceof Error ? erro.message : "Falha ao gerar o backup.",
     };
   }
-}
-
-/** Copia manual do arquivo do banco (usada pelo script de linha de comando). */
-export function copiarBanco(destino: string): string {
-  mkdirSync(path.dirname(destino), { recursive: true });
-  if (existsSync(destino)) {
-    copyFileSync(destino, `${destino}.antigo`);
-  }
-  copyFileSync(getDbPath(), destino);
-  return destino;
 }

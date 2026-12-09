@@ -30,22 +30,3 @@ export function Badge({
     />
   );
 }
-
-export function Dot({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLSpanElement> & { tone?: "ok" | "warn" | "bad" | "idle" }) {
-  const tones = {
-    ok: "bg-success",
-    warn: "bg-amber-500",
-    bad: "bg-danger",
-    idle: "bg-ink-400",
-  };
-  return (
-    <span
-      aria-hidden
-      className={cn("inline-block size-2 shrink-0 rounded-full", tones[props.tone ?? "idle"], className)}
-      {...props}
-    />
-  );
-}

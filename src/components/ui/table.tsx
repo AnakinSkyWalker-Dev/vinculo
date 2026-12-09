@@ -50,15 +50,6 @@ export function TableCell({ className, ...props }: React.TdHTMLAttributes<HTMLTa
   );
 }
 
-export function TableCaption({ className, ...props }: React.HTMLAttributes<HTMLTableCaptionElement>) {
-  return (
-    <caption
-      className={cn("mt-3 text-sm text-fg-muted", className)}
-      {...props}
-    />
-  );
-}
-
 export function TableEmpty({
   colSpan,
   title,

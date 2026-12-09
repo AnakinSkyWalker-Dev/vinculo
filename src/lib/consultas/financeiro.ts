@@ -267,17 +267,6 @@ export function listarEstoque(): ItemEstoque[] {
   );
 }
 
-export function itemEstoque(id: number): ItemEstoque | undefined {
-  return queryOne<ItemEstoque>(
-    `SELECT i.*,
-            COALESCE(SUM(CASE WHEN m.tipo = 'entrada' THEN m.quantidade ELSE -m.quantidade END), 0) AS quantidade_atual
-     FROM itens_estoque i
-     LEFT JOIN movimentos_estoque m ON m.item_id = i.id
-     WHERE i.id = ? GROUP BY i.id`,
-    id,
-  );
-}
-
 export function itensEmAlerta(): ItemEstoque[] {
   return listarEstoque().filter(
     (item) => (item.quantidade_atual ?? 0) <= item.quantidade_minima,

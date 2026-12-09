@@ -28,16 +28,6 @@ const BLOQUEIO_MS = 15 * 60 * 1000;
 
 const registros = new Map<string, Registro>();
 
-/** Remove registros antigos para nao crescer indefinidamente. */
-function limparAntigos(): void {
-  const agora = Date.now();
-  for (const [chave, registro] of registros) {
-    if (registro.bloqueadoAte < agora && agora - registro.inicio > JANELA_MS) {
-      registros.delete(chave);
-    }
-  }
-}
-
 /** Indica se a chave esta bloqueada no momento. */
 export function estaBloqueado(chave: string): boolean {
   const registro = registros.get(chave);
@@ -77,9 +67,4 @@ export function minutosDeBloqueio(chave: string): number {
   const registro = registros.get(chave);
   if (!registro || registro.bloqueadoAte <= Date.now()) return 0;
   return Math.ceil((registro.bloqueadoAte - Date.now()) / 60_000);
-}
-
-/** Remove estados expirados (use em tarefas de manutencao). */
-export function limparRegistrosExpirados(): void {
-  limparAntigos();
 }

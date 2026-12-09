@@ -7,13 +7,14 @@
  * pessoas reais. O proposito e permitir testar o sistema, medir indicadores e
  * treinar a equipe antes do uso real, com autorizacao previa da direcao.
  *
- * Os dados ficam em `src/lib/db/demo.ts`, compartilhados com a aplicacao
- * (que semeia sozinha quando o banco nasce vazio em armazenamento efemero).
+ * Os dados ficam em `scripts/dados-demo.ts` e sao usados apenas por este
+ * script: a aplicacao nao semeia nada sozinha. Em producao o sistema comeca
+ * vazio, apenas com o usuario inicial definido no ambiente.
  *
  * Execute com: pnpm db:seed
  */
 import { db, query } from "../src/lib/db/client";
-import { semearBaseDemonstracao } from "../src/lib/db/demo";
+import { semearBaseDemonstracao } from "./dados-demo";
 import { gerarHashSenha } from "../src/lib/auth/senha";
 
 /**

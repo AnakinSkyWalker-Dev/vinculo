@@ -7,12 +7,9 @@
  * pessoas reais. O proposito e permitir testar o sistema, medir indicadores e
  * treinar a equipe antes do uso real, com autorizacao previa da direcao.
  *
- * Este modulo e usado em dois lugares:
- *
- * 1. pelo script `pnpm db:seed`, que limpa o banco e popula tudo;
- * 2. pela aplicacao, que semeia automaticamente quando o banco nasce vazio
- *    em armazenamento efemero (serverless), para que a demonstracao nao
- *    apresente um sistema vazio.
+ * Este modulo e usado apenas pelo script `pnpm db:seed`, que limpa o banco e
+ * popula tudo. A aplicacao nao semeia nada sozinha: em producao o sistema
+ * comeca vazio, apenas com o usuario inicial definido no ambiente.
  *
  * O modulo nao importa o cliente do banco de proposito: quem executa os
  * comandos SQL e injetado, o que mantem a arvore de importacoes sem ciclos.

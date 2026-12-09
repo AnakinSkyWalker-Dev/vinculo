@@ -44,16 +44,6 @@ export async function salvarLinhaBase(
   return { ok: true, mensagem: "Linha de base registrada." };
 }
 
-export async function excluirLinhaBase(id: number): Promise<ResultadoAcao> {
-  const permissao = await verificarPermissao("indicadores:gerenciar");
-  if (!permissao.ok) return permissao;
-  const usuario = permissao.usuario;
-  run("DELETE FROM indicadores_linha_base WHERE id = ?", id);
-  registrarAuditoria(usuario, "excluiu", "indicador", id);
-  revalidatePath("/indicadores");
-  return { ok: true, mensagem: "Medida removida." };
-}
-
 /** Registra a avaliacao de satisfacao da equipe (escala de 1 a 5). */
 export async function registrarAvaliacao(
   _estado: unknown,

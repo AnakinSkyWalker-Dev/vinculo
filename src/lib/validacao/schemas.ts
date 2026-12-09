@@ -45,15 +45,6 @@ export const valorMonetario = z.coerce
 /* Módulo 1 — Registros administrativos                                        */
 /* -------------------------------------------------------------------------- */
 
-export const schemaResponsavel = z.object({
-  nome: textoObrigatorio,
-  cpf: textoOpcional,
-  telefone: z.string().trim().min(8, "Informe um telefone válido"),
-  email: z.string().trim().email("E-mail inválido").optional().or(z.literal("")),
-  vinculo: z.enum(SEQUENCIAS.vinculo).default("responsavel_legal"),
-  endereco: textoOpcional,
-});
-
 export const schemaAtendido = z.object({
   nome: textoObrigatorio,
   data_nascimento: dataISOOpcional,

@@ -54,18 +54,3 @@ export function CardContent({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("p-5", className)} {...props} />;
 }
-
-export function CardFooter({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn(
-        "flex flex-wrap items-center gap-3 border-t border-line bg-surface-muted/60 px-5 py-3.5",
-        className,
-      )}
-      {...props}
-    />
-  );
-}

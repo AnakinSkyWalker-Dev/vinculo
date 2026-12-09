@@ -216,16 +216,6 @@ export async function exigirUsuario(): Promise<Usuario> {
   return usuario;
 }
 
-/** Exige sessao valida + permissao; caso falte, retorna 403. */
-export async function exigirPermissao(permissao: Permissao): Promise<Usuario> {
-  const usuario = await usuarioAtual();
-  if (!usuario) redirect("/login");
-  if (!papelPermite(usuario.papel, permissao)) {
-    throw new Error("Acesso negado: você não tem permissão para esta ação.");
-  }
-  return usuario;
-}
-
 /* -------------------------------------------------------------------------- */
 /* Autorização (uso em Server Actions e páginas)                              */
 /* -------------------------------------------------------------------------- */

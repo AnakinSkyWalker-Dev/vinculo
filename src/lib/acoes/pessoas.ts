@@ -7,7 +7,6 @@ import {
   schemaAtendido,
   schemaAtendimento,
   schemaDocumento,
-  schemaResponsavel,
   erroDeValidacao,
   type ResultadoAcao,
 } from "@/lib/validacao";
@@ -20,67 +19,6 @@ function dados(formData: FormData): Record<string, unknown> {
     saida[chave] = valor;
   }
   return saida;
-}
-
-/* -------------------------------------------------------------------------- */
-/* Responsaveis                                                                */
-/* -------------------------------------------------------------------------- */
-
-export async function salvarResponsavel(
-  _estado: unknown,
-  formData: FormData,
-): Promise<ResultadoAcao> {
-  const permissao = await verificarPermissao("atendidos:editar");
-  if (!permissao.ok) return permissao;
-  const usuario = permissao.usuario;
-  const validado = schemaResponsavel.safeParse(dados(formData));
-  if (!validado.success) return erroDeValidacao(validado.error);
-
-  const d = validado.data;
-  const resultado = run(
-    `INSERT INTO responsaveis (nome, cpf, telefone, email, vinculo, endereco, criado_em)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    d.nome,
-    d.cpf || null,
-    d.telefone,
-    d.email || null,
-    d.vinculo,
-    d.endereco || null,
-    now(),
-  );
-
-  registrarAuditoria(usuario, "criou", "responsavel", resultado.lastInsertRowid, d.nome);
-  revalidatePath("/atendidos");
-  return { ok: true, mensagem: `Responsável ${d.nome} cadastrado.` };
-}
-
-export async function atualizarResponsavel(
-  id: number,
-  _estado: unknown,
-  formData: FormData,
-): Promise<ResultadoAcao> {
-  const permissao = await verificarPermissao("atendidos:editar");
-  if (!permissao.ok) return permissao;
-  const usuario = permissao.usuario;
-  const validado = schemaResponsavel.safeParse(dados(formData));
-  if (!validado.success) return erroDeValidacao(validado.error);
-
-  const d = validado.data;
-  run(
-    `UPDATE responsaveis SET nome = ?, cpf = ?, telefone = ?, email = ?, vinculo = ?, endereco = ?
-     WHERE id = ?`,
-    d.nome,
-    d.cpf || null,
-    d.telefone,
-    d.email || null,
-    d.vinculo,
-    d.endereco || null,
-    id,
-  );
-
-  registrarAuditoria(usuario, "atualizou", "responsavel", id, d.nome);
-  revalidatePath("/atendidos");
-  return { ok: true, mensagem: "Responsável atualizado." };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -187,17 +125,6 @@ export async function alternarSituacaoAtendido(id: number, situacao: string): Pr
   return { ok: true, mensagem: "Situação atualizada." };
 }
 
-export async function excluirAtendido(id: number): Promise<ResultadoAcao> {
-  const permissao = await verificarPermissao("atendidos:excluir");
-  if (!permissao.ok) return permissao;
-  const usuario = permissao.usuario;
-  const alvo = queryOne<{ nome: string }>("SELECT nome FROM atendidos WHERE id = ?", id);
-  run("DELETE FROM atendidos WHERE id = ?", id);
-  registrarAuditoria(usuario, "excluiu", "atendido", id, alvo?.nome ?? "");
-  revalidatePath("/atendidos");
-  return { ok: true, mensagem: "Cadastro removido." };
-}
-
 /* -------------------------------------------------------------------------- */
 /* Atendimentos                                                                 */
 /* -------------------------------------------------------------------------- */
@@ -251,17 +178,6 @@ export async function atualizarStatusAtendimento(
   return { ok: true, mensagem: "Status atualizado." };
 }
 
-export async function excluirAtendimento(id: number): Promise<ResultadoAcao> {
-  // O catalogo de RBAC nao possui "atendimentos:excluir"; usa-se "atendimentos:editar".
-  const permissao = await verificarPermissao("atendimentos:editar");
-  if (!permissao.ok) return permissao;
-  const usuario = permissao.usuario;
-  run("DELETE FROM atendimentos WHERE id = ?", id);
-  registrarAuditoria(usuario, "excluiu", "atendimento", id);
-  revalidatePath("/atendimentos");
-  return { ok: true, mensagem: "Registro removido." };
-}
-
 /* -------------------------------------------------------------------------- */
 /* Documentos                                                                   */
 /* -------------------------------------------------------------------------- */
@@ -293,14 +209,4 @@ export async function salvarDocumento(
   registrarAuditoria(usuario, "criou", "documento", resultado.lastInsertRowid, d.titulo);
   revalidatePath("/documentos");
   return { ok: true, mensagem: "Documento registrado." };
-}
-
-export async function excluirDocumento(id: number): Promise<ResultadoAcao> {
-  const permissao = await verificarPermissao("documentos:editar");
-  if (!permissao.ok) return permissao;
-  const usuario = permissao.usuario;
-  run("DELETE FROM documentos WHERE id = ?", id);
-  registrarAuditoria(usuario, "excluiu", "documento", id);
-  revalidatePath("/documentos");
-  return { ok: true, mensagem: "Documento removido." };
 }
