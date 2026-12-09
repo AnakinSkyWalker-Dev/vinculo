@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { run, queryOne, now } from "@/lib/db/client";
-import { exigirUsuario, registrarAuditoria } from "@/lib/auth";
+import { run, queryOne, now, transaction } from "@/lib/db/client";
+import { registrarAuditoria, verificarPermissao } from "@/lib/auth";
 import {
   schemaComunicacao,
   schemaEvento,
@@ -28,7 +28,9 @@ export async function salvarEvento(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("agenda:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const validado = schemaEvento.safeParse(dados(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
@@ -55,7 +57,9 @@ export async function salvarEvento(
 }
 
 export async function excluirEvento(id: number): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("agenda:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   run("DELETE FROM eventos_agenda WHERE id = ?", id);
   registrarAuditoria(usuario, "excluiu", "evento", id);
   revalidatePath("/agenda");
@@ -70,7 +74,9 @@ export async function salvarTemplate(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("comunicacao:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const validado = schemaTemplate.safeParse(dados(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
@@ -90,7 +96,9 @@ export async function salvarTemplate(
 }
 
 export async function excluirTemplate(id: number): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("comunicacao:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   run("DELETE FROM templates WHERE id = ?", id);
   registrarAuditoria(usuario, "excluiu", "template", id);
   revalidatePath("/comunicacao");
@@ -105,7 +113,9 @@ export async function salvarComunicacao(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("comunicacao:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
 
   // Os destinatarios chegam como lista de ids em campos "destinatario_<id>".
   const ids: number[] = [];
@@ -123,28 +133,34 @@ export async function salvarComunicacao(
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
-  const resultado = run(
-    `INSERT INTO comunicacoes (titulo, corpo, canal, tipo, status, data_envio, responsavel_id, criado_em)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    d.titulo,
-    d.corpo,
-    d.canal,
-    d.tipo,
-    d.status,
-    d.data_envio || null,
-    usuario.id,
-    now(),
-  );
 
-  const comunicacaoId = resultado.lastInsertRowid;
-  for (const responsavelId of d.responsavel_ids) {
-    run(
-      `INSERT INTO comunicacoes_destinatarios (comunicacao_id, responsavel_id, status)
-       VALUES (?, ?, 'pendente')`,
-      comunicacaoId,
-      responsavelId,
+  // Comunicacao e destinatarios sao gravados na mesma transacao: ou a
+  // comunicacao nasce com todos os destinatarios, ou nada e gravado.
+  const comunicacaoId = transaction(() => {
+    const resultado = run(
+      `INSERT INTO comunicacoes (titulo, corpo, canal, tipo, status, data_envio, responsavel_id, criado_em)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      d.titulo,
+      d.corpo,
+      d.canal,
+      d.tipo,
+      d.status,
+      d.data_envio || null,
+      usuario.id,
+      now(),
     );
-  }
+
+    const novoId = resultado.lastInsertRowid;
+    for (const responsavelId of d.responsavel_ids) {
+      run(
+        `INSERT INTO comunicacoes_destinatarios (comunicacao_id, responsavel_id, status)
+         VALUES (?, ?, 'pendente')`,
+        novoId,
+        responsavelId,
+      );
+    }
+    return novoId;
+  });
 
   registrarAuditoria(
     usuario,
@@ -161,7 +177,9 @@ export async function atualizarStatusComunicacao(
   id: number,
   status: string,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("comunicacao:enviar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   if (!["rascunho", "agendado", "enviado"].includes(status)) {
     return { ok: false, erro: "Status inválido." };
   }
@@ -171,22 +189,26 @@ export async function atualizarStatusComunicacao(
     id,
   );
 
-  run(
-    "UPDATE comunicacoes SET status = ?, data_envio = COALESCE(?, data_envio) WHERE id = ?",
-    status,
-    status === "enviado" ? (alvo?.data_envio ?? todayISO()) : null,
-    id,
-  );
-
-  if (status === "enviado") {
+  // A comunicacao e os destinatarios mudam de status juntos: se um dos
+  // UPDATE falhar, nenhum dos dois deve ficar aplicado pela metade.
+  transaction(() => {
     run(
-      `UPDATE comunicacoes_destinatarios
-       SET status = 'enviado', enviado_em = ?
-       WHERE comunicacao_id = ? AND status = 'pendente'`,
-      now(),
+      "UPDATE comunicacoes SET status = ?, data_envio = COALESCE(?, data_envio) WHERE id = ?",
+      status,
+      status === "enviado" ? (alvo?.data_envio ?? todayISO()) : null,
       id,
     );
-  }
+
+    if (status === "enviado") {
+      run(
+        `UPDATE comunicacoes_destinatarios
+         SET status = 'enviado', enviado_em = ?
+         WHERE comunicacao_id = ? AND status = 'pendente'`,
+        now(),
+        id,
+      );
+    }
+  });
 
   registrarAuditoria(usuario, "alterou status", "comunicacao", id, status);
   revalidatePath("/comunicacao");
@@ -195,7 +217,9 @@ export async function atualizarStatusComunicacao(
 }
 
 export async function excluirComunicacao(id: number): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("comunicacao:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   run("DELETE FROM comunicacoes WHERE id = ?", id);
   registrarAuditoria(usuario, "excluiu", "comunicacao", id);
   revalidatePath("/comunicacao");

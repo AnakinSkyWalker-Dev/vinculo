@@ -9,16 +9,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CabecalhoPagina } from "@/components/comuns/cabecalho-pagina";
+import { AcessoNegado } from "@/components/comuns/acesso-negado";
 import { FormularioLinhaBase, FormularioAvaliacao } from "./components/formularios";
 import { compararIndicadores, listarLinhaBase } from "@/lib/consultas/indicadores";
 import { formatarDataHora, formatarNumero } from "@/lib/utils";
-import { exigirUsuario } from "@/lib/auth";
+import { usuarioComPermissao } from "@/lib/auth";
 import { ehPapel } from "@/lib/rbac";
 
 export const metadata = { title: "Indicadores de desempenho" };
 
 export default async function PaginaIndicadores() {
-  const usuario = await exigirUsuario();
+  // Indicadores agregam dados de toda a instituicao: acesso restrito.
+  const usuario = await usuarioComPermissao("indicadores:ver");
+  if (!usuario) return <AcessoNegado />;
   const comparacao = compararIndicadores();
   const historico = listarLinhaBase();
 

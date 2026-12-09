@@ -73,8 +73,8 @@ export const PAPEL_DESCRICAO: Record<Papel, string> = {
   secretaria: "Registros administrativos, agenda, comunicação e doações.",
   pedagogico: "Prontuários de atendimento, agenda e documentação pedagógica.",
   saude: "Atendimentos multiprofissionais e agenda clínica.",
-  familia: "Acesso restrito aos próprios dados e comunicados da instituição.",
-  doador: "Acesso aos próprios dados de doação e aos canais de comunicação.",
+  familia: "Acesso restrito à agenda e aos comunicados da instituição.",
+  doador: "Acesso restrito aos comunicados da instituição.",
 };
 
 const TODAS = (): Set<Permissao> => new Set(PERMISSOES);
@@ -132,16 +132,12 @@ const MATRIZ: Record<Papel, Set<Permissao>> = {
     "comunicacao:ver",
   ]),
 
-  familia: new Set<Permissao>([
-    "atendidos:ver",
-    "agenda:ver",
-    "comunicacao:ver",
-  ]),
+  // Familia e doador nao acessam as listas administrativas (atendidos,
+  // atendimentos, doacoes, despesas, estoque): sao dados de terceiros,
+  // protegidos pela LGPD, que so a equipe da instituicao pode consultar.
+  familia: new Set<Permissao>(["agenda:ver", "comunicacao:ver"]),
 
-  doador: new Set<Permissao>([
-    "doacoes:ver",
-    "comunicacao:ver",
-  ]),
+  doador: new Set<Permissao>(["comunicacao:ver"]),
 };
 
 export function permissoesDoPapel(papel: Papel): Permissao[] {

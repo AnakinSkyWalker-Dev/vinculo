@@ -1,17 +1,16 @@
 import type { Metadata } from "next";
-import { AlertTriangle, Boxes, Package, ShieldAlert } from "lucide-react";
-import { usuarioAtual } from "@/lib/auth";
+import { AlertTriangle, Boxes, Package } from "lucide-react";
+import { usuarioComPermissao } from "@/lib/auth";
+import { AcessoNegado } from "@/components/comuns/acesso-negado";
 import {
   itensEmAlerta,
   listarEstoque,
   listarMovimentos,
   totalItensEmEstoque,
 } from "@/lib/consultas/financeiro";
-import { papelPermite } from "@/lib/rbac";
 import { formatarData, formatarNumero } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
   TableBody,
@@ -22,7 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AcoesItemEstoque } from "./components/acoes-item-estoque";
-import { CartaoKpi } from "./components/cartao-kpi";
+import { CartaoKpi } from "@/components/comuns/cartao-kpi";
 import { DialogoItemEstoque } from "./components/dialogo-item-estoque";
 import { DialogoMovimentoEstoque } from "./components/dialogo-movimento-estoque";
 
@@ -37,14 +36,10 @@ function hojeLocal(): string {
 }
 
 export default async function PaginaEstoque() {
-  const usuario = await usuarioAtual();
-  if (!usuario || !papelPermite(usuario.papel, "estoque:ver")) {
+  const usuario = await usuarioComPermissao("estoque:ver");
+  if (!usuario) {
     return (
-      <EmptyState
-        icon={ShieldAlert}
-        title="Acesso não autorizado"
-        description="Seu perfil não possui permissão para consultar o estoque da instituição."
-      />
+      <AcessoNegado descricao="Seu perfil não possui permissão para consultar o estoque da instituição." />
     );
   }
 

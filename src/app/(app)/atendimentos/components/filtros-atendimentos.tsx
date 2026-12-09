@@ -9,7 +9,7 @@ import { SEQUENCIAS } from "@/lib/validacao";
 import {
   rotuloStatusAtendimentoExibido,
   rotuloTipoAtendimentoExibido,
-} from "../../atendidos/components/rotulos";
+} from "@/components/comuns/rotulos";
 
 export interface ValoresFiltroAtendimentos {
   q: string;

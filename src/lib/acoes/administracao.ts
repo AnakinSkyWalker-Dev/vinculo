@@ -1,20 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { run, queryOne, now } from "@/lib/db/client";
-import { exigirUsuario, registrarAuditoria, gerarHashSenha } from "@/lib/auth";
+import { run, queryOne, now, transaction } from "@/lib/db/client";
+import { registrarAuditoria, gerarHashSenha, verificarPermissao } from "@/lib/auth";
 import { schemaUsuario, erroDeValidacao, type ResultadoAcao } from "@/lib/validacao";
-import { ehPapel } from "@/lib/rbac";
 
 export async function salvarUsuario(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const atual = await exigirUsuario();
-  if (!ehPapel(atual.papel, "direcao")) {
-    return { ok: false, erro: "Apenas a direção pode gerenciar usuários." };
-  }
-
+  const permissao = await verificarPermissao("usuarios:editar");
+  if (!permissao.ok) return permissao;
+  const atual = permissao.usuario;
   const validado = schemaUsuario.safeParse({
     nome: formData.get("nome"),
     email: formData.get("email"),
@@ -51,10 +48,9 @@ export async function salvarUsuario(
 }
 
 export async function alternarStatusUsuario(id: number): Promise<ResultadoAcao> {
-  const atual = await exigirUsuario();
-  if (!ehPapel(atual.papel, "direcao")) {
-    return { ok: false, erro: "Apenas a direção pode gerenciar usuários." };
-  }
+  const permissao = await verificarPermissao("usuarios:editar");
+  if (!permissao.ok) return permissao;
+  const atual = permissao.usuario;
   if (id === atual.id) {
     return { ok: false, erro: "Você não pode desativar a própria conta." };
   }
@@ -66,8 +62,12 @@ export async function alternarStatusUsuario(id: number): Promise<ResultadoAcao> 
   if (!alvo) return { ok: false, erro: "Usuário não encontrado." };
 
   const novo = alvo.ativo ? 0 : 1;
-  run("UPDATE usuarios SET ativo = ? WHERE id = ?", novo, id);
-  if (novo === 0) run("DELETE FROM sessoes WHERE usuario_id = ?", id);
+  // Desativar o usuario e derrubar as sessoes precisa ser atomico: caso
+  // contrario, uma conta desativada poderia continuar autenticada.
+  transaction(() => {
+    run("UPDATE usuarios SET ativo = ? WHERE id = ?", novo, id);
+    if (novo === 0) run("DELETE FROM sessoes WHERE usuario_id = ?", id);
+  });
 
   registrarAuditoria(atual, novo ? "ativou" : "desativou", "usuario", id, alvo.nome);
   revalidatePath("/configuracoes");
@@ -76,11 +76,9 @@ export async function alternarStatusUsuario(id: number): Promise<ResultadoAcao> 
 
 /** Requisita a geração de um backup do banco de dados. */
 export async function gerarBackup(): Promise<ResultadoAcao> {
-  const atual = await exigirUsuario();
-  if (!ehPapel(atual.papel, "direcao", "secretaria")) {
-    return { ok: false, erro: "Sem permissão para gerar backups." };
-  }
-
+  const permissao = await verificarPermissao("backup:gerenciar");
+  if (!permissao.ok) return permissao;
+  const atual = permissao.usuario;
   const { criarBackup } = await import("@/lib/backup");
   const resultado = criarBackup();
   if (!resultado.ok) {

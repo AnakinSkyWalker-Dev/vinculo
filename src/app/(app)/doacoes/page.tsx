@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { ChartPie, HeartHandshake, ShieldAlert, Wallet } from "lucide-react";
-import { usuarioAtual } from "@/lib/auth";
+import { ChartPie, HeartHandshake, Wallet } from "lucide-react";
+import { usuarioComPermissao } from "@/lib/auth";
+import { AcessoNegado } from "@/components/comuns/acesso-negado";
 import { doacoesPorTipo, listarDoacoes, totaisDoacoes } from "@/lib/consultas/financeiro";
-import { papelPermite } from "@/lib/rbac";
 import { formatarData, formatarMoeda, formatarNumero } from "@/lib/utils";
 import { Badge, type VarianteBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AcoesDoacao } from "./components/acoes-doacao";
-import { CartaoKpi } from "./components/cartao-kpi";
+import { CartaoKpi } from "@/components/comuns/cartao-kpi";
 import { DialogoDoacao } from "./components/dialogo-doacao";
 import { FiltrosDoacoes } from "./components/filtros-doacoes";
 import { GraficoDoacoes } from "./components/grafico-doacoes";
@@ -26,7 +26,7 @@ import {
   ROTULO_FORMA_PAGAMENTO,
   ROTULO_STATUS_DOACAO,
   ROTULO_TIPO_DOACAO,
-} from "./components/rotulos";
+} from "@/lib/rotulos";
 
 export const metadata: Metadata = { title: "Doações" };
 
@@ -64,14 +64,10 @@ export default async function PaginaDoacoes({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const usuario = await usuarioAtual();
-  if (!usuario || !papelPermite(usuario.papel, "doacoes:ver")) {
+  const usuario = await usuarioComPermissao("doacoes:ver");
+  if (!usuario) {
     return (
-      <EmptyState
-        icon={ShieldAlert}
-        title="Acesso não autorizado"
-        description="Seu perfil não possui permissão para consultar as doações da instituição."
-      />
+      <AcessoNegado descricao="Seu perfil não possui permissão para consultar as doações da instituição." />
     );
   }
 

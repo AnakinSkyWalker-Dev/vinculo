@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CabecalhoPagina } from "@/components/comuns/cabecalho-pagina";
+import { AcessoNegado } from "@/components/comuns/acesso-negado";
+import { usuarioComPermissao, usuarioPode } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { eventosDoMes, listarEventos } from "@/lib/consultas/comunicacao";
@@ -45,6 +47,14 @@ export default async function PaginaAgenda({
 }) {
   const parametros = await searchParams;
 
+  // A agenda e visivel para as familias, mas os atendimentos (que trazem o
+  // nome de pessoas atendidas) so aparecem para quem tem permissao.
+  const usuario = await usuarioComPermissao("agenda:ver");
+  if (!usuario) return <AcessoNegado />;
+
+  const podeVerAtendimentos = usuarioPode(usuario, "atendimentos:ver");
+  const podeEditarAgenda = usuarioPode(usuario, "agenda:editar");
+
   const hoje = new Date();
   const ano = lerNumero(parametros.ano) ?? hoje.getFullYear();
   const mes = Math.min(Math.max(lerNumero(parametros.mes) ?? hoje.getMonth() + 1, 1), 12);
@@ -58,7 +68,9 @@ export default async function PaginaAgenda({
     tipo === "todos"
       ? eventosDoMes(ano, mes)
       : listarEventos({ dataInicio: primeiroDia, dataFim: ultimoDia, tipo });
-  const atendimentos = listarAtendimentos({ dataInicio: primeiroDia, dataFim: ultimoDia });
+  const atendimentos = podeVerAtendimentos
+    ? listarAtendimentos({ dataInicio: primeiroDia, dataFim: ultimoDia })
+    : [];
 
   const itens: ItemAgenda[] = [
     ...eventos.map((evento) => ({
@@ -97,17 +109,23 @@ export default async function PaginaAgenda({
   const hojeIso = `${hoje.getFullYear()}-${pad(hoje.getMonth() + 1)}-${pad(hoje.getDate())}`;
   const dataPadrao = hojeIso.startsWith(`${ano}-${pad(mes)}`) ? hojeIso : primeiroDia;
 
-  const atendidos = listarAtendidos({ limit: 300 }).map((atendido) => ({
-    id: atendido.id,
-    nome: atendido.nome,
-  }));
+  const atendidos = podeEditarAgenda
+    ? listarAtendidos({ limit: 300 }).map((atendido) => ({
+        id: atendido.id,
+        nome: atendido.nome,
+      }))
+    : [];
 
   return (
     <>
       <CabecalhoPagina
         titulo="Agenda"
         descricao="Organize avisos, reuniões, atendimentos e lembretes em uma única agenda da instituição."
-        acoes={<DialogoNovoEvento dataPadrao={dataPadrao} atendidos={atendidos} />}
+        acoes={
+          podeEditarAgenda ? (
+            <DialogoNovoEvento dataPadrao={dataPadrao} atendidos={atendidos} />
+          ) : undefined
+        }
       />
 
       <div className="space-y-6">

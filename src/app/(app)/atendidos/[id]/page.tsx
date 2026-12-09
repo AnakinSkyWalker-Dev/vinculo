@@ -13,9 +13,11 @@ import {
   obterResponsavel,
 } from "@/lib/consultas/pessoas";
 import { today } from "@/lib/db/client";
+import { usuarioComPermissao } from "@/lib/auth";
+import { AcessoNegado } from "@/components/comuns/acesso-negado";
 import { AbasDetalhe } from "../components/abas-detalhe";
 import { AlternarSituacao } from "../components/alternar-situacao";
-import { AvatarPessoa, BadgeCondicao, BadgeSituacao } from "../components/badges";
+import { AvatarPessoa, BadgeCondicao, BadgeSituacao } from "@/components/comuns/badges";
 import { DialogoAtendido } from "../components/dialogo-atendido";
 
 export const metadata: Metadata = { title: "Ficha do atendido" };
@@ -26,6 +28,12 @@ export default async function PaginaDetalheAtendido({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+
+  // A ficha completa (condicao, responsavel, historico) e dado sensivel de
+  // pessoa atendida: a verificacao acontece antes de qualquer consulta.
+  const usuario = await usuarioComPermissao("atendidos:ver");
+  if (!usuario) return <AcessoNegado />;
+
   const identificador = Number(id);
   if (!Number.isFinite(identificador) || identificador <= 0) notFound();
 

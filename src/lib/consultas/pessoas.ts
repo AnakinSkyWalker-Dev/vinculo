@@ -261,16 +261,6 @@ export function listarAtendimentos(filtro: {
   );
 }
 
-export function contarAtendimentosNoPeriodo(dataInicio: string, dataFim: string): number {
-  return (
-    queryOne<{ total: number }>(
-      "SELECT COUNT(*) AS total FROM atendimentos WHERE data BETWEEN ? AND ?",
-      dataInicio,
-      dataFim,
-    )?.total ?? 0
-  );
-}
-
 /** Tempo medio de resposta a familias: horas entre o envio e a resposta registrada. */
 export function tempoMedioRespostaHoras(): number {
   const media = queryOne<{ media: number | null }>(

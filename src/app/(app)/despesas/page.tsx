@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { BarChart3, ShieldAlert, TrendingDown, Wallet } from "lucide-react";
-import { usuarioAtual } from "@/lib/auth";
+import { BarChart3, TrendingDown, Wallet } from "lucide-react";
+import { usuarioComPermissao } from "@/lib/auth";
+import { AcessoNegado } from "@/components/comuns/acesso-negado";
 import { despesasPorCategoria, listarDespesas, saldoPeriodo, totaisDespesas } from "@/lib/consultas/financeiro";
-import { papelPermite } from "@/lib/rbac";
 import { formatarData, formatarMoeda, formatarNumero } from "@/lib/utils";
 import { Badge, type VarianteBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,11 +17,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AcoesDespesa } from "./components/acoes-despesa";
-import { CartaoKpi } from "./components/cartao-kpi";
+import { CartaoKpi } from "@/components/comuns/cartao-kpi";
 import { DialogoDespesa } from "./components/dialogo-despesa";
 import { FiltrosDespesas } from "./components/filtros-despesas";
 import { GraficoDespesas } from "./components/grafico-despesas";
-import { ROTULO_CATEGORIA, ROTULO_FORMA_PAGAMENTO, ROTULO_STATUS_DESPESA } from "./components/rotulos";
+import { ROTULO_CATEGORIA, ROTULO_FORMA_PAGAMENTO, ROTULO_STATUS_DESPESA } from "@/lib/rotulos";
 
 export const metadata: Metadata = { title: "Despesas" };
 
@@ -65,14 +65,10 @@ export default async function PaginaDespesas({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const usuario = await usuarioAtual();
-  if (!usuario || !papelPermite(usuario.papel, "despesas:ver")) {
+  const usuario = await usuarioComPermissao("despesas:ver");
+  if (!usuario) {
     return (
-      <EmptyState
-        icon={ShieldAlert}
-        title="Acesso não autorizado"
-        description="Seu perfil não possui permissão para consultar as despesas da instituição."
-      />
+      <AcessoNegado descricao="Seu perfil não possui permissão para consultar as despesas da instituição." />
     );
   }
 

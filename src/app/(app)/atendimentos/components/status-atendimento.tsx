@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Select } from "@/components/ui/input";
 import { atualizarStatusAtendimento } from "@/lib/acoes/pessoas";
 import { SEQUENCIAS } from "@/lib/validacao";
-import { rotuloStatusAtendimentoExibido } from "../../atendidos/components/rotulos";
+import { rotuloStatusAtendimentoExibido } from "@/components/comuns/rotulos";
 
 /** Altera o status do atendimento diretamente na listagem. */
 export function StatusAtendimento({

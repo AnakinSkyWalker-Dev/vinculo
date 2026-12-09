@@ -45,7 +45,8 @@ import {
   financeiroPorMes,
   compararIndicadores,
 } from "@/lib/consultas/indicadores";
-import { exigirUsuario } from "@/lib/auth";
+import { usuarioComPermissao } from "@/lib/auth";
+import { AcessoNegado } from "@/components/comuns/acesso-negado";
 import { today } from "@/lib/db/client";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { rotuloTipoAtendimento, rotuloStatusAtendimento } from "@/lib/validacao";
@@ -53,7 +54,9 @@ import { rotuloTipoAtendimento, rotuloStatusAtendimento } from "@/lib/validacao"
 export const metadata = { title: "Painel" };
 
 export default async function PaginaPainel() {
-  const usuario = await exigirUsuario();
+  // O painel agrega indicadores de toda a instituicao: acesso restrito.
+  const usuario = await usuarioComPermissao("painel:ver");
+  if (!usuario) return <AcessoNegado />;
 
   const dataAtual = today();
   const mesAtual = dataAtual.slice(0, 7);

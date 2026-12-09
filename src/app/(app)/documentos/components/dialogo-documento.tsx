@@ -17,8 +17,8 @@ import {
 } from "@/components/ui/dialog";
 import { salvarDocumento } from "@/lib/acoes/pessoas";
 import type { ResultadoAcao } from "@/lib/validacao";
-import { ROTULO_ENTIDADE } from "../../atendidos/components/rotulos";
-import { prepararFormulario } from "../../atendidos/components/formulario-base";
+import { ROTULO_ENTIDADE } from "@/components/comuns/rotulos";
+import { prepararFormulario } from "@/lib/formularios";
 
 export interface OpcaoAtendidoDocumento {
   id: number;

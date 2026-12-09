@@ -1,4 +1,22 @@
--- ============================================================================
+/**
+ * Esquema relacional do Vínculo (SQLite / node:sqlite).
+ *
+ * Derivado das demandas priorizadas do relatorio PIESC:
+ *   1. Registros administrativos  -> responsaveis, atendidos, atendimentos, documentos
+ *   2. Doacoes e despesas         -> doacoes, despesas, itens_estoque, movimentos_estoque
+ *   3. Comunicacao e agenda       -> eventos_agenda, templates, comunicacoes
+ *   Indicadores (1.5.6)           -> indicadores_linha_base, avaliacoes_satisfacao
+ *
+ * O esquema vive em TypeScript (e nao em um arquivo .sql lido em disco) para que
+ * o build empacote o SQL junto do servidor: em implantacoes serverless o
+ * diretorio do projeto e somente leitura e os arquivos-fonte nao existem no
+ * pacote de producao.
+ *
+ * Todas as tabelas usam CREATE TABLE IF NOT EXISTS, entao a execucao e
+ * idempotente e pode rodar a cada inicializacao do processo.
+ */
+
+export const SCHEMA_SQL = `-- ============================================================================
 -- VINCUULO — Esquema relacional (SQLite / node:sqlite)
 -- Derivado das demandas priorizadas do relatorio PIESC:
 --   1. Registros administrativos  -> responsaveis, atendidos, atendimentos, documentos
@@ -34,6 +52,7 @@ CREATE TABLE IF NOT EXISTS sessoes (
 );
 CREATE INDEX IF NOT EXISTS idx_sessoes_usuario ON sessoes(usuario_id);
 CREATE INDEX IF NOT EXISTS idx_sessoes_expira  ON sessoes(expira_em);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sessoes_token  ON sessoes(token_hash);
 
 -- ---------------------------------------------------------------------------
 -- Modulo 1 — Registros administrativos
@@ -270,3 +289,4 @@ CREATE TABLE IF NOT EXISTS backups (
   tamanho       INTEGER,
   registrado_em TEXT    NOT NULL DEFAULT (datetime('now'))
 );
+`;

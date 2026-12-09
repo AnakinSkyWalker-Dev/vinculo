@@ -13,7 +13,10 @@
   "rules": {
     "react/react-in-jsx-scope": "off",
     "import/no-unassigned-import": "off",
-    "eslint/no-underscore-dangle": ["warn", { "allow": ["__vinculoDb"] }],
+    "eslint/no-underscore-dangle": [
+      "warn",
+      { "allow": ["__vinculoDb", "__vinculoDbEfemero", "__vinculoProfundidadeTransacao"] }
+    ],
     "jsx-a11y/prefer-tag-over-role": "warn"
   },
   "ignorePatterns": [

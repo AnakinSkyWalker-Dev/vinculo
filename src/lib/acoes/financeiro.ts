@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { run, queryOne, now } from "@/lib/db/client";
-import { exigirUsuario, registrarAuditoria } from "@/lib/auth";
+import { registrarAuditoria, verificarPermissao } from "@/lib/auth";
 import {
   schemaDoacao,
   schemaDespesa,
@@ -29,7 +29,9 @@ export async function salvarDoacao(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("doacoes:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const validado = schemaDoacao.safeParse(dados(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
@@ -68,7 +70,9 @@ export async function atualizarStatusDoacao(
   id: number,
   status: string,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("doacoes:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   if (!["registrada", "confirmada", "anulada"].includes(status)) {
     return { ok: false, erro: "Status inválido." };
   }
@@ -80,7 +84,9 @@ export async function atualizarStatusDoacao(
 }
 
 export async function excluirDoacao(id: number): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("doacoes:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const alvo = queryOne<{ doador_nome: string }>(
     "SELECT doador_nome FROM doacoes WHERE id = ?",
     id,
@@ -100,7 +106,9 @@ export async function salvarDespesa(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("despesas:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const validado = schemaDespesa.safeParse(dados(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
@@ -137,7 +145,9 @@ export async function atualizarStatusDespesa(
   id: number,
   status: string,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("despesas:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   if (!["registrada", "paga", "anulada"].includes(status)) {
     return { ok: false, erro: "Status inválido." };
   }
@@ -149,7 +159,9 @@ export async function atualizarStatusDespesa(
 }
 
 export async function excluirDespesa(id: number): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("despesas:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   run("DELETE FROM despesas WHERE id = ?", id);
   registrarAuditoria(usuario, "excluiu", "despesa", id);
   revalidatePath("/despesas");
@@ -165,7 +177,9 @@ export async function salvarItemEstoque(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("estoque:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const validado = schemaItemEstoque.safeParse(dados(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
@@ -189,7 +203,9 @@ export async function registrarMovimentoEstoque(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("estoque:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const validado = schemaMovimentoEstoque.safeParse(dados(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
@@ -222,7 +238,9 @@ export async function registrarMovimentoEstoque(
 }
 
 export async function excluirItemEstoque(id: number): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("estoque:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const alvo = queryOne<{ nome: string }>("SELECT nome FROM itens_estoque WHERE id = ?", id);
   run("DELETE FROM itens_estoque WHERE id = ?", id);
   registrarAuditoria(usuario, "excluiu", "item_estoque", id, alvo?.nome ?? "");

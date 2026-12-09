@@ -13,7 +13,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { CabecalhoPagina } from "@/components/comuns/cabecalho-pagina";
-import { CartaoResumo } from "./components/cartao-resumo";
+import { AcessoNegado } from "@/components/comuns/acesso-negado";
+import { usuarioComPermissao } from "@/lib/auth";
+import { CartaoResumo } from "@/components/comuns/cartao-resumo";
 import {
   contarAtendidos,
   contarAtendidosAtivos,
@@ -23,10 +25,10 @@ import {
   percentualRegistrosCompletos,
 } from "@/lib/consultas/pessoas";
 import { calcularIdade, formatarData } from "@/lib/utils";
-import { AvatarPessoa, BadgeCondicao, BadgeSituacao } from "./components/badges";
+import { AvatarPessoa, BadgeCondicao, BadgeSituacao } from "@/components/comuns/badges";
 import { DialogoAtendido } from "./components/dialogo-atendido";
 import { FiltrosAtendidos } from "./components/filtros-atendidos";
-import { primeiroValor } from "./components/formulario-base";
+import { primeiroValor } from "@/lib/formularios";
 
 export const metadata: Metadata = { title: "Atendidos" };
 
@@ -36,6 +38,12 @@ export default async function PaginaAtendidos({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
+
+  // Guarda de acesso no servidor: a lista de atendidos traz dados de
+  // terceiros (nome, condicao, contato) e so a equipe da instituicao pode
+  // consultar.
+  const usuario = await usuarioComPermissao("atendidos:ver");
+  if (!usuario) return <AcessoNegado />;
 
   const q = primeiroValor(sp.q);
   const situacao = primeiroValor(sp.situacao) || "todos";
@@ -131,6 +139,13 @@ export default async function PaginaAtendidos({
       {/* Listagem */}
       <Card className="mt-4">
         <CardContent className="p-0">
+          {!filtrando && atendidos.length < totalAtendidos && (
+            <p className="border-b border-line bg-surface-muted/60 px-4 py-2.5 text-xs text-fg-muted">
+              Exibindo <strong className="text-fg">{atendidos.length}</strong> de{" "}
+              <strong className="text-fg">{totalAtendidos}</strong> atendidos. Use a busca ou os
+              filtros para localizar os demais registros.
+            </p>
+          )}
           <Table>
             <TableHeader>
               <TableRow>

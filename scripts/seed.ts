@@ -12,7 +12,23 @@
 import { db, run, query, now } from "../src/lib/db/client";
 import { gerarHashSenha } from "../src/lib/auth";
 
-const SENHA_PADRAO = "vinculo@2026";
+/**
+ * Senha dos usuarios de demonstracao.
+ *
+ * Em producao a senha vem do ambiente (`VINCULO_SENHA_SEED`): uma senha fixa
+ * no codigo seria uma credencial publica, conhecida por qualquer pessoa com
+ * acesso ao repositorio.
+ */
+const SENHA_PADRAO =
+  process.env.VINCULO_SENHA_SEED ??
+  (process.env.NODE_ENV === "production" ? "" : "vinculo@2026");
+
+if (!SENHA_PADRAO) {
+  console.error(
+    "Defina VINCULO_SENHA_SEED no ambiente antes de semear um banco de producao.",
+  );
+  process.exit(1);
+}
 
 function data(ano: number, mes: number, dia: number): string {
   return `${ano}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;

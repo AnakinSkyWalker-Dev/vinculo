@@ -112,10 +112,6 @@ export function listarTemplates(): Template[] {
   return query<Template>("SELECT * FROM templates ORDER BY titulo");
 }
 
-export function obterTemplate(id: number): Template | undefined {
-  return queryOne<Template>("SELECT * FROM templates WHERE id = ?", id);
-}
-
 /* -------------------------------------------------------------------------- */
 /* Comunicações                                                                 */
 /* -------------------------------------------------------------------------- */
@@ -145,28 +141,35 @@ export function listarComunicacoes(filtro: { status?: string; tipo?: string } = 
   );
 }
 
-export function obterComunicacao(id: number): Comunicacao | undefined {
-  return queryOne<Comunicacao>(
-    `SELECT c.*, u.nome AS responsavel_nome,
-            (SELECT COUNT(*) FROM comunicacoes_destinatarios cd WHERE cd.comunicacao_id = c.id) AS total_destinatarios,
-            (SELECT COUNT(*) FROM comunicacoes_destinatarios cd WHERE cd.comunicacao_id = c.id AND cd.status IN ('enviado','lido','respondido')) AS enviados,
-            (SELECT COUNT(*) FROM comunicacoes_destinatarios cd WHERE cd.comunicacao_id = c.id AND cd.status = 'respondido') AS respondidos
-     FROM comunicacoes c LEFT JOIN usuarios u ON u.id = c.responsavel_id
-     WHERE c.id = ?`,
-    id,
-  );
-}
+/**
+ * Destinatarios de varias comunicacoes em uma unica consulta.
+ *
+ * Evita o N+1 da tela de comunicacao (uma consulta por comunicacao) e mantem
+ * o agrupamento por comunicacao para a tabela.
+ */
+export function listarDestinatariosPorComunicacao(
+  comunicacaoIds: number[],
+): Map<number, Destinatario[]> {
+  const agrupados = new Map<number, Destinatario[]>();
+  if (comunicacaoIds.length === 0) return agrupados;
 
-export function listarDestinatarios(comunicacaoId: number): Destinatario[] {
-  return query<Destinatario>(
-    `SELECT cd.*, r.nome AS responsavel_nome, r.telefone AS responsavel_telefone, r.vinculo,
+  const marcadores = comunicacaoIds.map(() => "?").join(", ");
+  const registros = query<Destinatario & { comunicacao_id: number }>(
+    `SELECT cd.*, cd.comunicacao_id, r.nome AS responsavel_nome, r.telefone AS responsavel_telefone, r.vinculo,
             (SELECT a.nome FROM atendidos a WHERE a.responsavel_id = r.id AND a.situacao = 'ativo' LIMIT 1) AS nome_atendido
      FROM comunicacoes_destinatarios cd
      JOIN responsaveis r ON r.id = cd.responsavel_id
-     WHERE cd.comunicacao_id = ?
+     WHERE cd.comunicacao_id IN (${marcadores})
      ORDER BY r.nome`,
-    comunicacaoId,
+    ...comunicacaoIds,
   );
+
+  for (const registro of registros) {
+    const lista = agrupados.get(registro.comunicacao_id) ?? [];
+    lista.push(registro);
+    agrupados.set(registro.comunicacao_id, lista);
+  }
+  return agrupados;
 }
 
 /** Total de avisos efetivamente enviados no periodo (indicador 1.5.6). */

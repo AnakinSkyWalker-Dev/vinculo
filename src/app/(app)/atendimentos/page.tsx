@@ -12,13 +12,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { CabecalhoPagina } from "@/components/comuns/cabecalho-pagina";
-import { CartaoResumo } from "../atendidos/components/cartao-resumo";
+import { AcessoNegado } from "@/components/comuns/acesso-negado";
+import { usuarioComPermissao } from "@/lib/auth";
+import { CartaoResumo } from "@/components/comuns/cartao-resumo";
 import { listarAtendimentos, listarAtendidos } from "@/lib/consultas/pessoas";
 import { today } from "@/lib/db/client";
 import { formatarData, normalizar } from "@/lib/utils";
-import { BadgeStatusAtendimento, BadgeTipoAtendimento } from "../atendidos/components/badges";
-import { DialogoAtendimento } from "../atendidos/components/dialogo-atendimento";
-import { primeiroValor } from "../atendidos/components/formulario-base";
+import { BadgeStatusAtendimento, BadgeTipoAtendimento } from "@/components/comuns/badges";
+import { DialogoAtendimento } from "@/components/comuns/dialogo-atendimento";
+import { primeiroValor } from "@/lib/formularios";
 import { FiltrosAtendimentos } from "./components/filtros-atendimentos";
 import { StatusAtendimento } from "./components/status-atendimento";
 
@@ -30,6 +32,10 @@ export default async function PaginaAtendimentos({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
+
+  // Historico de atendimento: dado sensivel, restrito a equipe.
+  const usuario = await usuarioComPermissao("atendimentos:ver");
+  if (!usuario) return <AcessoNegado />;
 
   const hoje = today();
   const q = primeiroValor(sp.q);

@@ -11,8 +11,8 @@ import {
   rotuloCondicaoExibido,
   rotuloSexoExibido,
   rotuloSituacaoExibido,
-} from "./rotulos";
-import { prepararFormulario } from "./formulario-base";
+} from "@/components/comuns/rotulos";
+import { prepararFormulario } from "@/lib/formularios";
 
 export interface OpcaoResponsavel {
   id: number;

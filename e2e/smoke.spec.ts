@@ -60,6 +60,20 @@ test.describe("Fluxo principal", () => {
     expect(erros, "erros de console durante a navegacao").toEqual([]);
   });
 
+  test("papel restrito nao acessa as listas administrativas", async ({ page }) => {
+    // Conta de doador: nao pode ver a lista de atendidos (dados de terceiros).
+    await page.goto("/login");
+    await page.getByLabel("E-mail").fill("doador@apae.pr");
+    await page.getByLabel("Senha").fill(SENHA);
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page).toHaveURL(/\/painel/, { timeout: 20_000 });
+
+    await page.goto("/atendidos", { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Acesso não autorizado")).toBeVisible();
+    // A tabela de.atendidos nao pode ser renderizada para esse papel.
+    await expect(page.locator("table")).toHaveCount(0);
+  });
+
   test("link de salto e navegacao por teclado funcionam", async ({ page }) => {
     await page.goto("/login");
     await page.getByLabel("E-mail").fill(EMAIL);

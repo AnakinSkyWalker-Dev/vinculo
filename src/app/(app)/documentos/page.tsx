@@ -12,11 +12,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { CabecalhoPagina } from "@/components/comuns/cabecalho-pagina";
-import { CartaoResumo } from "../atendidos/components/cartao-resumo";
+import { AcessoNegado } from "@/components/comuns/acesso-negado";
+import { usuarioComPermissao } from "@/lib/auth";
+import { CartaoResumo } from "@/components/comuns/cartao-resumo";
 import { listarAtendidos, listarDocumentos } from "@/lib/consultas/pessoas";
 import { formatarData } from "@/lib/utils";
-import { BadgeEntidade } from "../atendidos/components/badges";
-import { primeiroValor } from "../atendidos/components/formulario-base";
+import { BadgeEntidade } from "@/components/comuns/badges";
+import { primeiroValor } from "@/lib/formularios";
 import { DialogoDocumento } from "./components/dialogo-documento";
 import { FiltrosDocumentos } from "./components/filtros-documentos";
 
@@ -28,6 +30,10 @@ export default async function PaginaDocumentos({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
+
+  // Documentos vinculados a pessoas atendidas: acesso restrito a equipe.
+  const usuario = await usuarioComPermissao("documentos:ver");
+  if (!usuario) return <AcessoNegado />;
 
   const q = primeiroValor(sp.q);
   const entidadeTipo = primeiroValor(sp.entidadeTipo) || "todos";

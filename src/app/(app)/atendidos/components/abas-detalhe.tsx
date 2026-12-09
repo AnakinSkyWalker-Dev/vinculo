@@ -18,12 +18,12 @@ import {
 } from "@/components/ui/table";
 import type { Atendimento, Atendido, Documento, Responsavel } from "@/lib/consultas/pessoas";
 import { calcularIdade, formatarData, linkWhatsApp } from "@/lib/utils";
-import { rotuloSexoExibido, rotuloVinculoExibido } from "./rotulos";
-import { BadgeCondicao, BadgeSituacao, BadgeStatusAtendimento, BadgeTipoAtendimento } from "./badges";
+import { rotuloSexoExibido, rotuloVinculoExibido } from "@/components/comuns/rotulos";
+import { BadgeCondicao, BadgeSituacao, BadgeStatusAtendimento, BadgeTipoAtendimento } from "@/components/comuns/badges";
 import { BotaoImprimir } from "./botao-imprimir";
 import { CopiarTelefone } from "./copiar-telefone";
 import { DialogoAtendido } from "./dialogo-atendido";
-import { DialogoAtendimento, type OpcaoAtendido } from "./dialogo-atendimento";
+import { DialogoAtendimento, type OpcaoAtendido } from "@/components/comuns/dialogo-atendimento";
 import type { OpcaoResponsavel } from "./formulario-atendido";
 
 const ABAS = [

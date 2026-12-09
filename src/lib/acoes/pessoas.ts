@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { run, queryOne, now } from "@/lib/db/client";
-import { exigirUsuario, registrarAuditoria } from "@/lib/auth";
+import { registrarAuditoria, verificarPermissao } from "@/lib/auth";
 import {
   schemaAtendido,
   schemaAtendimento,
@@ -30,7 +30,9 @@ export async function salvarResponsavel(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("atendidos:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const validado = schemaResponsavel.safeParse(dados(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
@@ -57,7 +59,9 @@ export async function atualizarResponsavel(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("atendidos:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const validado = schemaResponsavel.safeParse(dados(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
@@ -87,7 +91,9 @@ export async function salvarAtendido(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("atendidos:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const validado = schemaAtendido.safeParse(dados(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
@@ -131,7 +137,9 @@ export async function atualizarAtendido(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("atendidos:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const validado = schemaAtendido.safeParse(dados(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
@@ -166,7 +174,9 @@ export async function atualizarAtendido(
 }
 
 export async function alternarSituacaoAtendido(id: number, situacao: string): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("atendidos:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   if (!["ativo", "inativo", "egresso"].includes(situacao)) {
     return { ok: false, erro: "Situação inválida." };
   }
@@ -178,7 +188,9 @@ export async function alternarSituacaoAtendido(id: number, situacao: string): Pr
 }
 
 export async function excluirAtendido(id: number): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("atendidos:excluir");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const alvo = queryOne<{ nome: string }>("SELECT nome FROM atendidos WHERE id = ?", id);
   run("DELETE FROM atendidos WHERE id = ?", id);
   registrarAuditoria(usuario, "excluiu", "atendido", id, alvo?.nome ?? "");
@@ -194,7 +206,9 @@ export async function salvarAtendimento(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("atendimentos:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const validado = schemaAtendimento.safeParse(dados(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
@@ -225,7 +239,9 @@ export async function atualizarStatusAtendimento(
   id: number,
   status: string,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("atendimentos:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const permitidos = ["agendado", "realizado", "cancelado", "faltou"];
   if (!permitidos.includes(status)) return { ok: false, erro: "Status inválido." };
 
@@ -236,7 +252,10 @@ export async function atualizarStatusAtendimento(
 }
 
 export async function excluirAtendimento(id: number): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  // O catalogo de RBAC nao possui "atendimentos:excluir"; usa-se "atendimentos:editar".
+  const permissao = await verificarPermissao("atendimentos:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   run("DELETE FROM atendimentos WHERE id = ?", id);
   registrarAuditoria(usuario, "excluiu", "atendimento", id);
   revalidatePath("/atendimentos");
@@ -251,7 +270,9 @@ export async function salvarDocumento(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("documentos:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const validado = schemaDocumento.safeParse(dados(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
@@ -275,20 +296,11 @@ export async function salvarDocumento(
 }
 
 export async function excluirDocumento(id: number): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("documentos:editar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   run("DELETE FROM documentos WHERE id = ?", id);
   registrarAuditoria(usuario, "excluiu", "documento", id);
   revalidatePath("/documentos");
   return { ok: true, mensagem: "Documento removido." };
-}
-
-/* -------------------------------------------------------------------------- */
-/* Busca global                                                                */
-/* -------------------------------------------------------------------------- */
-
-export async function buscarRegistros(termo: string) {
-  await exigirUsuario();
-  if (!termo || termo.trim().length < 2) return [];
-  const { buscaGlobal } = await import("@/lib/consultas/pessoas");
-  return buscaGlobal(termo);
 }

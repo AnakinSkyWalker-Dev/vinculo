@@ -32,18 +32,32 @@ describe("matriz de permissoes (RBAC)", () => {
     expect(papelPermite("familia", "usuarios:editar")).toBe(false);
   });
 
+  it("familia e doador nao acessam as listas administrativas de terceiros", () => {
+    for (const papel of ["familia", "doador"] as Papel[]) {
+      expect(papelPermite(papel, "atendidos:ver")).toBe(false);
+      expect(papelPermite(papel, "atendimentos:ver")).toBe(false);
+      expect(papelPermite(papel, "documentos:ver")).toBe(false);
+      expect(papelPermite(papel, "doacoes:ver")).toBe(false);
+      expect(papelPermite(papel, "despesas:ver")).toBe(false);
+      expect(papelPermite(papel, "estoque:ver")).toBe(false);
+    }
+  });
+
   it("familia e doador nao podem alterar registros", () => {
     for (const papel of ["familia", "doador"] as Papel[]) {
       expect(papelPermite(papel, "atendidos:editar")).toBe(false);
       expect(papelPermite(papel, "doacoes:editar")).toBe(false);
       expect(papelPermite(papel, "atendimentos:editar")).toBe(false);
+      expect(papelPermite(papel, "comunicacao:editar")).toBe(false);
     }
   });
 
-  it("doador apenas visualiza as proprias doacoes", () => {
-    expect(papelPermite("doador", "doacoes:ver")).toBe(true);
-    expect(papelPermite("doador", "doacoes:editar")).toBe(false);
-    expect(papelPermite("doador", "comunicacao:ver")).toBe(true);
+  it("doador e familia veem apenas agenda e comunicados", () => {
+    for (const papel of ["familia", "doador"] as Papel[]) {
+      expect(papelPermite(papel, "comunicacao:ver")).toBe(true);
+    }
+    expect(papelPermite("familia", "agenda:ver")).toBe(true);
+    expect(papelPermite("doador", "agenda:ver")).toBe(false);
   });
 
   it("secretaria administra os tres modulos priorizados", () => {

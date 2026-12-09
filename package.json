@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "Vinculo - Sistema de Gestao e Comunicacao da APAE de Manoel Ribas",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -10,6 +13,7 @@
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "typecheck": "next typegen && tsc --noEmit --incremental false",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

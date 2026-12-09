@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Filter, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
-import { ROTULO_STATUS_DOACAO, ROTULO_TIPO_DOACAO } from "./rotulos";
+import { ROTULO_STATUS_DOACAO, ROTULO_TIPO_DOACAO } from "@/lib/rotulos";
 
 export interface ValoresFiltroDoacao {
   q: string;

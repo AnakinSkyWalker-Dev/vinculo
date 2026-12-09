@@ -17,7 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/input";
-import { ROTULO_CATEGORIA, ROTULO_FORMA_PAGAMENTO, ROTULO_STATUS_DESPESA } from "./rotulos";
+import { ROTULO_CATEGORIA, ROTULO_FORMA_PAGAMENTO, ROTULO_STATUS_DESPESA } from "@/lib/rotulos";
 
 /** Dialogo de registro de despesa com validacao campo a campo. */
 export function DialogoDespesa({ dataPadrao }: { dataPadrao: string }) {

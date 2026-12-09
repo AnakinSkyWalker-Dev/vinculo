@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { run, queryOne, now } from "@/lib/db/client";
-import { exigirUsuario, registrarAuditoria } from "@/lib/auth";
+import { run, now } from "@/lib/db/client";
+import { registrarAuditoria, verificarPermissao } from "@/lib/auth";
 import {
   schemaIndicador,
   schemaAvaliacao,
@@ -17,7 +17,9 @@ export async function salvarLinhaBase(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("indicadores:gerenciar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const validado = schemaIndicador.safeParse({
     chave: formData.get("chave"),
     valor: formData.get("valor"),
@@ -43,7 +45,9 @@ export async function salvarLinhaBase(
 }
 
 export async function excluirLinhaBase(id: number): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("indicadores:gerenciar");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   run("DELETE FROM indicadores_linha_base WHERE id = ?", id);
   registrarAuditoria(usuario, "excluiu", "indicador", id);
   revalidatePath("/indicadores");
@@ -55,7 +59,9 @@ export async function registrarAvaliacao(
   _estado: unknown,
   formData: FormData,
 ): Promise<ResultadoAcao> {
-  const usuario = await exigirUsuario();
+  const permissao = await verificarPermissao("indicadores:ver");
+  if (!permissao.ok) return permissao;
+  const usuario = permissao.usuario;
   const validado = schemaAvaliacao.safeParse({
     escala: formData.get("escala"),
     comentario: formData.get("comentario") ?? "",
@@ -75,8 +81,4 @@ export async function registrarAvaliacao(
   registrarAuditoria(usuario, "avaliou", "satisfacao", null, `escala ${d.escala}`);
   revalidatePath("/indicadores");
   return { ok: true, mensagem: "Avaliação registrada. Obrigado pelo retorno!" };
-}
-
-export async function listarAvaliacoesRecentes() {
-  return queryOne<{ total: number }>("SELECT COUNT(*) AS total FROM avaliacoes_satisfacao");
 }

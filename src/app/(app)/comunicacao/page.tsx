@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import {
   comunicacoesPorCanal,
   listarComunicacoes,
-  listarDestinatarios,
+  listarDestinatariosPorComunicacao,
   listarTemplates,
   mediaAlcanceFamilias,
   totalAvisosEnviados,
@@ -12,6 +12,8 @@ import {
 import { listarAtendidos, listarResponsaveis } from "@/lib/consultas/pessoas";
 import { rotuloCanal } from "@/lib/validacao";
 import { formatarNumero } from "@/lib/utils";
+import { usuarioComPermissao, usuarioPode } from "@/lib/auth";
+import { AcessoNegado } from "@/components/comuns/acesso-negado";
 import type { Destinatario } from "@/lib/consultas/comunicacao";
 import { CartaoIndicador } from "./components/cartao-indicador";
 import { CartaoQrFamilia } from "./components/cartao-qr-familia";
@@ -31,14 +33,25 @@ function linhas<T extends object>(registros: T[]): T[] {
 }
 
 export default async function PaginaComunicacao() {
+  // Leitura das comunicacoes e aberta, mas os dados de contato das familias
+  // (nome e telefone do responsavel) so sao carregados para quem pode
+  // gerenciar o modulo.
+  const usuario = await usuarioComPermissao("comunicacao:ver");
+  if (!usuario) return <AcessoNegado />;
+
+  const podeGerenciar = usuarioPode(usuario, "comunicacao:editar");
+
   const comunicacoes = linhas(listarComunicacoes());
-  const templates = linhas(listarTemplates());
-  const responsaveis = listarResponsaveis();
-  const atendidos = listarAtendidos({ limit: 1000 });
+  const templates = podeGerenciar ? linhas(listarTemplates()) : [];
+  const responsaveis = podeGerenciar ? listarResponsaveis() : [];
+  const atendidos = podeGerenciar ? listarAtendidos({ limit: 1000 }) : [];
 
   const porComunicacao: Record<string, Destinatario[]> = {};
-  for (const comunicacao of comunicacoes) {
-    porComunicacao[String(comunicacao.id)] = linhas(listarDestinatarios(comunicacao.id));
+  if (podeGerenciar) {
+    const agrupados = listarDestinatariosPorComunicacao(comunicacoes.map((c) => c.id));
+    for (const [id, destinatarios] of agrupados) {
+      porComunicacao[String(id)] = linhas(destinatarios);
+    }
   }
 
   const vinculos: Record<string, string> = {};
@@ -74,11 +87,13 @@ export default async function PaginaComunicacao() {
         titulo="Comunicação"
         descricao="Avisos, lembretes, convites e cobranças para as famílias, com acompanhamento de entrega e QR Code para o WhatsApp."
         acoes={
-          <DialogoComunicacao
-            templates={templates}
-            responsaveis={opcoesResponsaveis}
-            vinculos={vinculos}
-          />
+          podeGerenciar ? (
+            <DialogoComunicacao
+              templates={templates}
+              responsaveis={opcoesResponsaveis}
+              vinculos={vinculos}
+            />
+          ) : undefined
         }
       />
 
@@ -122,10 +137,10 @@ export default async function PaginaComunicacao() {
             </CardContent>
           </Card>
 
-          <CartaoQrFamilia responsaveis={opcoesResponsaveis} />
+          {podeGerenciar && <CartaoQrFamilia responsaveis={opcoesResponsaveis} />}
         </div>
 
-        <SecaoModelos templates={templates} />
+        {podeGerenciar && <SecaoModelos templates={templates} />}
       </div>
     </ProvedorComunicacao>
   );

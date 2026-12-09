@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
-import { BarChart3, HeartHandshake, Lock, LogIn, Users, Wallet } from "lucide-react";
+import { BarChart3, HeartHandshake, Lock, LogIn, UserCog, Users, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
@@ -52,7 +52,14 @@ const MARCA_SVG = (
   </svg>
 );
 
-export function FormularioLogin() {
+export function FormularioLogin({
+  avisoSemAcesso = false,
+  exibirCredenciaisDemo = false,
+}: {
+  /** Nenhum usuario pode ser criado: nenhum acesso esta configurado. */
+  avisoSemAcesso?: boolean;
+  exibirCredenciaisDemo?: boolean;
+}) {
   const router = useRouter();
   const [email, setEmail] = React.useState("");
   const [senha, setSenha] = React.useState("");
@@ -161,6 +168,21 @@ export function FormularioLogin() {
                 Use as credenciais fornecidas pela administração da instituição.
               </p>
 
+              {avisoSemAcesso && (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 bg-warning-bg px-3 py-2.5 mb-4 border border-warning/30 rounded-lg font-medium text-warning text-sm"
+                >
+                  <UserCog className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <span>
+                    Nenhum usuário está cadastrado neste ambiente. Defina{" "}
+                    <code className="font-mono text-xs">VINCULO_ADMIN_EMAIL</code> e{" "}
+                    <code className="font-mono text-xs">VINCULO_ADMIN_SENHA</code> no servidor e
+                    recarregue a página.
+                  </span>
+                </div>
+              )}
+
               <form onSubmit={enviar} className="space-y-4 mt-6" noValidate>
                 <Field label="E-mail" htmlFor="email" required>
                   <Input
@@ -206,15 +228,17 @@ export function FormularioLogin() {
                 </Button>
               </form>
 
-              <div className="bg-brand-50/70 dark:bg-brand-950/40 mt-6 p-3.5 border border-brand-300 dark:border-brand-800 border-dashed rounded-xl">
-                <p className="font-bold text-brand-700 dark:text-brand-300 text-xs uppercase tracking-wide">
-                  Acesso de demonstração
-                </p>
-                <p className="mt-1 text-fg-muted text-xs leading-relaxed">
-                  Use <code className="font-mono font-semibold text-fg">direcao@apae.pr</code> com a
-                  senha <code className="font-mono font-semibold text-fg">vinculo@2026</code>.
-                </p>
-              </div>
+              {exibirCredenciaisDemo && (
+                <div className="bg-brand-50/70 dark:bg-brand-950/40 mt-6 p-3.5 border border-brand-300 dark:border-brand-800 border-dashed rounded-xl">
+                  <p className="font-bold text-brand-700 dark:text-brand-300 text-xs uppercase tracking-wide">
+                    Acesso de demonstração
+                  </p>
+                  <p className="mt-1 text-fg-muted text-xs leading-relaxed">
+                    Use <code className="font-mono font-semibold text-fg">direcao@apae.pr</code> com a
+                    senha <code className="font-mono font-semibold text-fg">vinculo@2026</code>.
+                  </p>
+                </div>
+              )}
             </CardContent>
           </Card>
 

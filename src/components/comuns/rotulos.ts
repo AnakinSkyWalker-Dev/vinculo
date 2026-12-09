@@ -10,7 +10,7 @@ import {
 /**
  * Camada de ortografia aplicada aos rotulos compartilhados do sistema.
  *
- * Os mapas de `@/lib/validacao.ts` sao a fonte unica dos rotulos (contrato,
+ * Os mapas de `@/lib/validacao` sao a fonte unica dos rotulos (contrato,
  * secao 7) e nao podem ser duplicados aqui. Eles, porem, nao possuem
  * acentuacao — requisito do contrato (secao 8). Esta funcao ajusta apenas a
  * grafia das palavras, sem recriar as listas de opcoes.

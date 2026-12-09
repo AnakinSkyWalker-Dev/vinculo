@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Filter, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
-import { ROTULO_CATEGORIA, ROTULO_STATUS_DESPESA } from "./rotulos";
+import { ROTULO_CATEGORIA, ROTULO_STATUS_DESPESA } from "@/lib/rotulos";
 
 export interface ValoresFiltroDespesa {
   q: string;

@@ -1,0 +1,196 @@
+# Guia de implantação — Vínculo
+
+O Vínculo roda como um aplicativo Next.js com banco SQLite em arquivo único.
+Onde ele roda muda o que significa "produção":
+
+| Ambiente | Banco | Persistência | Uso indicado |
+|---|---|---|---|
+| Máquina da instituição | `data/vinculo.db` | Total (arquivo local) | **Produção real** — sem servidor, sem licença |
+| Vercel (serverless) | `/tmp/vinculo/vinculo.db` | Efêmera (some a cada deploy) | Demonstração, avaliação, testes |
+| Vercel + volume montado | caminho em `VINCULO_DB_PATH` | Total | Produção com hospedagem gerenciada |
+
+> Aviso importante: em serverless o sistema funciona, mas **os dados não
+> sobrevivem a um novo deploy**. A interface exibe um aviso amarelo enquanto o
+> armazenamento é efêmero, para que ninguém digite dados reais nesse modo.
+>
+> Atenção adicional: em serverless cada instância tem o próprio diretório
+> temporário. Com mais de uma instância ativa, cada uma enxerga um banco
+> diferente — o usuário criado em uma instância pode não existir na outra.
+> Use uma única instância (`maxConcurrency: 1`/uma réplica) ou um volume
+> compartilhado quando usar a Vercel.
+
+---
+
+## 1. Requisitos
+
+- Node.js **24 ou superior** (o `node:sqlite` é nativo do Node; em versões
+  anteriores ele exigiria flag experimental)
+- pnpm 10 ou superior
+- 1 GB de RAM e um disco com espaço para o arquivo do banco + backups
+
+---
+
+## 2. Preparação
+
+```bash
+pnpm install
+cp .env.example .env.local   # ajuste o que for necessário
+pnpm db:seed                 # dados fictícios de demonstração (opcional)
+pnpm verify                  # lint + typecheck + testes
+```
+
+O `pnpm db:seed` cria seis contas de demonstração (uma por papel) com a senha
+`vinculo@2026`. **Troque essa senha** antes de qualquer uso real — a troca pode
+ser feita pela própria pessoa usuária, em **Minha conta**.
+
+Em produção, defina `VINCULO_SENHA_SEED` para que o `seed` não use a senha
+fixa do código.
+
+---
+
+## 3. Produção na máquina da instituição (cenário recomendado)
+
+### 3.1 Build
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build
+```
+
+### 3.2 Execução
+
+```bash
+pnpm start           # http://localhost:3000
+```
+
+O processo precisa de um usuário de sistema dedicado e do diretório `data/`
+gravável pelo mesmo usuário.
+
+### 3.3 Serviço systemd (Linux)
+
+`/etc/systemd/system/vinculo.service`:
+
+```ini
+[Unit]
+Description=Vínculo — sistema da APAE de Manoel Ribas
+After=network.target
+
+[Service]
+Type=simple
+User=vinculo
+WorkingDirectory=/opt/vinculo
+ExecStart=/usr/bin/pnpm start
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+EnvironmentFile=/opt/vinculo/.env
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl enable --now vinculo
+sudo journalctl -u vinculo -f
+```
+
+### 3.4 Backup
+
+O botão **Cópia de segurança** em Configurações usa a API de backup do SQLite
+(`VACUUM INTO`), que gera uma cópia consistente mesmo com o banco em uso. Os
+arquivos ficam em `data/backups/`.
+
+Para backup automático, basta copiar o diretório `data/` para um disco externo
+ou storage da instituição (regra 3-2-1 do backup). Em Linux:
+
+```bash
+0 2 * * * vinculo sqlite3 /opt/vinculo/data/vinculo.db ".backup '/backup/vinculo-$(date +\%F).db'"
+```
+
+### 3.5 Checklist de produção
+
+- [ ] Senha de todas as contas de demonstração trocada (ou contas recriadas)
+- [ ] `NODE_ENV=production` (cookies de sessão passam a ser `secure`)
+- [ ] `data/` com permissão de escrita apenas pelo usuário do serviço
+- [ ] Backup automático configurado e testado
+- [ ] HTTPS na frente do serviço (proxy reverso com Caddy ou Nginx)
+- [ ] `VINCULO_DB_PATH` explícito se o banco não for `./data/vinculo.db`
+
+---
+
+## 4. Implantação na Vercel (demonstração)
+
+```bash
+pnpm build          # a Vercel detecta o Next.js e usa `next build`
+```
+
+Variáveis de ambiente no painel do projeto:
+
+| Variável | Obrigatória | Para que serve |
+|---|---|---|
+| `VINCULO_ADMIN_EMAIL` | sim (1ª implantação) | E-mail do usuário inicial, criado quando o banco está vazio |
+| `VINCULO_ADMIN_SENHA` | sim (1ª implantação) | Senha do usuário inicial (mínimo de 8 caracteres) |
+| `VINCULO_DB_PATH` | opcional | Caminho do banco. Sem ela, usa `/tmp` (efêmero) |
+| `NEXT_PUBLIC_VINCULO_EXIBIR_DEMO` | opcional | `true` exibe as credenciais de demonstração na tela de login |
+
+Fluxo da primeira implantação:
+
+1. Defina `VINCULO_ADMIN_EMAIL` e `VINCULO_ADMIN_SENHA`.
+2. Faça o deploy.
+3. Acesse `/login` e entre com essas credenciais.
+4. Troque a senha em **Minha conta**.
+
+O sistema cria o esquema e o usuário inicial automaticamente na primeira
+requisição. Não existe senha padrão em produção.
+
+### 4.1 Monitoramento
+
+`GET /api/health` responde sem autenticação:
+
+```json
+{
+  "ok": true,
+  "servico": "vinculo",
+  "banco": { "acessivel": true, "efemero": true, "usuarios": 1 }
+}
+```
+
+Use esse endereço como probe do deploy. O código 503 indica banco
+indisponível.
+
+### 4.2 Dados persistentes na Vercel
+
+Para manter os dados entre deploys são necessárias duas coisas:
+
+1. Um **volume persistente** (recurso de plano pago) montado no diretório do
+   processo.
+2. `VINCULO_DB_PATH` apontando para esse volume, por exemplo
+   `/mnt/data/vinculo.db`.
+
+Sem o volume, apague `VINCULO_DB_PATH` e aceite o modo efêmero — o sistema
+avisa na tela.
+
+---
+
+## 5. Variáveis de ambiente
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `VINCULO_DB_PATH` | `data/vinculo.db` | Caminho do arquivo do banco (absoluto ou relativo à raiz) |
+| `VINCULO_ADMIN_EMAIL` | — | E-mail do usuário inicial (usado só quando o banco está vazio) |
+| `VINCULO_ADMIN_SENHA` | — | Senha do usuário inicial (mínimo de 8 caracteres) |
+| `VINCULO_SENHA_SEED` | `vinculo@2026` em desenvolvimento | Senha usada pelo script `db:seed` |
+| `NEXT_PUBLIC_VINCULO_EXIBIR_DEMO` | `true` em desenvolvimento | Exibe as credenciais de demonstração na tela de login |
+| `NODE_ENV` | `production` | Define cookies `secure` e a Content-Security-Policy |
+
+---
+
+## 6. Diagnóstico
+
+| Sintoma | Causa provável | O que fazer |
+|---|---|---|
+| `ENOENT: ... mkdir '/var/task/data'` | Ambiente somente leitura sem `VINCULO_DB_PATH` | Defina `VINCULO_DB_PATH` ou aceite o modo efêmero |
+| Tela branca no login | Schema não aplicado | Acesse `/api/health` e confira `acessivel` |
+| Ninguém consegue entrar | Banco sem usuários | Defina `VINCULO_ADMIN_EMAIL`/`VINCULO_ADMIN_SENHA` e recarregue o login |
+| Erro de permissão em ação | RBAC aplicado (novo) | Verifique o papel da pessoa em Configurações |
+| Build falha com `LayoutProps` | Tipos do Next não gerados | Rode `pnpm typecheck` (o script já executa `next typegen`) |

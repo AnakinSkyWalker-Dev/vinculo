@@ -5,16 +5,35 @@
  *  - Navegações: rede primeiro, com fallback para a página em cache quando
  *    offline (a equipe da APAE precisa consultar cadastros mesmo com internet
  *    instável). Se não houver cache, mostra a página offline.
- *  - Estáticos (/_next/static, /brand, ícones): cache primeiro, pois mudam
- *    apenas a cada novo deploy.
+ *  - Estáticos com hash (/_next/static): cache primeiro. O nome do arquivo
+ *    muda a cada build, então a versão em cache nunca é a errada.
+ *  - Estáticos sem hash (manifesto, marca, ícones): stale-while-revalidate.
+ *    Servem a versão em cache na hora e atualizam em segundo plano, para que
+ *    um deploy novo chegue aos aparelhos sem travar a abertura do app.
  *
  * Não cacheia respostas de API nem páginas autenticadas de forma agressiva:
  * dados administrativos devem ser sempre validados no servidor.
+ *
+ * Ao atualizar a versão (`VERSAO`), o cache antigo é descartado na ativação.
  */
 
-const VERSAO = "vinculo-v1";
+const VERSAO = "vinculo-v3";
 const CACHE_ESTATICO = `${VERSAO}-estatico`;
 const CACHE_PAGINAS = `${VERSAO}-paginas`;
+
+/** Quantidade máxima de arquivos estáticos guardados (evita crescimento). */
+const LIMITE_ESTATICOS = 120;
+
+/**
+ * Rotas que podem ficar em cache para uso offline.
+ *
+ * Apenas telas públicas: o HTML das rotas autenticadas traz nome, condicao e
+ * contato de pessoas atendidas e ficaria legível no aparelho de quem saiu do
+ * sistema (e de quem pegar o celular depois). Por isso, a navegacao
+ * autenticada nunca e cacheada — em caso de queda de internet, a pessoa ve a
+ * pagina offline em vez de dados de terceiros.
+ */
+const ROTAS_CACHEAVEIS = ["/", "/login", "/offline"];
 
 const ASSETS_ESTATICOS = [
   "/manifest.webmanifest",
@@ -24,6 +43,16 @@ const ASSETS_ESTATICOS = [
   "/brand/vinculo-icone-512.png",
   "/offline",
 ];
+
+/** Remove os itens mais antigos quando o cache ultrapassa o limite. */
+async function podarCache(nome, limite) {
+  const cache = await caches.open(nome);
+  const chaves = await cache.keys();
+  if (chaves.length <= limite) return;
+  for (const chave of chaves.slice(0, chaves.length - limite)) {
+    await cache.delete(chave);
+  }
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -57,21 +86,47 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(requisicao.url);
   if (url.origin !== self.location.origin) return;
 
-  // Estaticos: cache primeiro.
+  // Estaticos com hash: cache primeiro (o nome do arquivo ja versiona).
+  if (url.pathname.startsWith("/_next/static/")) {
+    event.respondWith(
+      caches.match(requisicao).then((cacheado) => {
+        if (cacheado) return cacheado;
+        return fetch(requisicao).then((resposta) => {
+          if (resposta && resposta.ok) {
+            const copia = resposta.clone();
+            caches
+              .open(CACHE_ESTATICO)
+              .then((cache) => cache.put(requisicao, copia))
+              .then(() => podarCache(CACHE_ESTATICO, LIMITE_ESTATICOS));
+          }
+          return resposta;
+        });
+      }),
+    );
+    return;
+  }
+
+  // Estaticos sem hash: servir do cache e atualizar em segundo plano.
   if (
-    url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/brand/") ||
     url.pathname === "/manifest.webmanifest" ||
     url.pathname === "/icon.png"
   ) {
     event.respondWith(
       caches.match(requisicao).then((cacheado) => {
-        if (cacheado) return cacheado;
-        return fetch(requisicao).then((resposta) => {
-          const copia = resposta.clone();
-          caches.open(CACHE_ESTATICO).then((cache) => cache.put(requisicao, copia));
-          return resposta;
-        });
+        const rede = fetch(requisicao)
+          .then((resposta) => {
+            if (resposta && resposta.ok) {
+              const copia = resposta.clone();
+              caches
+                .open(CACHE_ESTATICO)
+                .then((cache) => cache.put(requisicao, copia))
+                .then(() => podarCache(CACHE_ESTATICO, LIMITE_ESTATICOS));
+            }
+            return resposta;
+          })
+          .catch(() => cacheado);
+        return cacheado || rede;
       }),
     );
     return;
@@ -82,8 +137,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(requisicao)
         .then((resposta) => {
-          const copia = resposta.clone();
-          caches.open(CACHE_PAGINAS).then((cache) => cache.put(requisicao, copia));
+          // So telas publicas entram no cache de paginas.
+          if (resposta.ok && ROTAS_CACHEAVEIS.includes(url.pathname)) {
+            const copia = resposta.clone();
+            caches.open(CACHE_PAGINAS).then((cache) => cache.put(requisicao, copia));
+          }
           return resposta;
         })
         .catch(async () => {
@@ -100,5 +158,16 @@ self.addEventListener("fetch", (event) => {
           );
         }),
     );
+  }
+});
+
+/**
+ * A pagina avisa o service worker quando a pessoa usuaria sai do sistema:
+ * o cache e limpo na hora, para que nenhuma tela fique disponivel no
+ * aparelho depois do logout.
+ */
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "limpar-cache") {
+    event.waitUntil(caches.delete(CACHE_PAGINAS));
   }
 });

@@ -1,8 +1,10 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, queryOne, run, now } from "@/lib/db/client";
 import { papelPermite, type Papel, type Permissao } from "@/lib/rbac";
+import { gerarToken, gerarHashSenha, hashToken, verificarSenha } from "./senha";
+
+export { gerarHashSenha, verificarSenha } from "./senha";
 
 const COOKIE_NAME = "vinculo_sessao";
 const SESSAO_DIAS = 7;
@@ -17,36 +19,11 @@ export interface Usuario {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Senhas                                                                      */
-/* -------------------------------------------------------------------------- */
-
-/** Gera hash scrypt com salt aleatorio no formato `scrypt$<salt>$<hash>`. */
-export function gerarHashSenha(senha: string): string {
-  const salt = randomBytes(16).toString("hex");
-  const derived = scryptSync(senha, salt, 64).toString("hex");
-  return `scrypt$${salt}$${derived}`;
-}
-
-/** Verifica uma senha contra o hash armazenado, em tempo constante. */
-export function verificarSenha(senha: string, hash: string): boolean {
-  const partes = hash.split("$");
-  if (partes.length !== 3 || partes[0] !== "scrypt") return false;
-  const derived = Buffer.from(partes[2], "hex");
-  const esperado = scryptSync(senha, partes[1], 64);
-  if (derived.length !== esperado.length) return false;
-  return timingSafeEqual(derived, esperado);
-}
-
-/* -------------------------------------------------------------------------- */
 /* Sessões                                                                     */
 /* -------------------------------------------------------------------------- */
 
-function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
-
 export function criarSessao(usuarioId: number, userAgent?: string): { token: string; expiraEm: string } {
-  const token = randomBytes(32).toString("hex");
+  const token = gerarToken();
   const expiraEm = new Date(Date.now() + SESSAO_DIAS * 24 * 60 * 60 * 1000).toISOString();
 
   run(
@@ -88,6 +65,15 @@ export async function definirCookieSessao(token: string, expiraEm: string): Prom
 /* Autenticação                                                                */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * Hash descartavel usado quando o e-mail nao existe.
+ *
+ * Verificar uma senha ficticia mantem o tempo de resposta igual para
+ * "e-mail inexistente" e "senha errada", evitando enumeracao de usuarios
+ * pela duracao da resposta.
+ */
+const HASH_DESCARTAVEL = gerarHashSenha("vinculo-descartavel");
+
 export function autenticar(email: string, senha: string): Usuario | null {
   const registro = queryOne<{
     id: number;
@@ -99,7 +85,10 @@ export function autenticar(email: string, senha: string): Usuario | null {
     ativo: number;
   }>("SELECT * FROM usuarios WHERE email = ? AND ativo = 1", email.trim().toLowerCase());
 
-  if (!registro) return null;
+  if (!registro) {
+    verificarSenha(senha, HASH_DESCARTAVEL);
+    return null;
+  }
   if (!verificarSenha(senha, registro.senha_hash)) return null;
 
   run("UPDATE usuarios SET ultimo_acesso = ? WHERE id = ?", now(), registro.id);
@@ -152,6 +141,53 @@ export async function exigirPermissao(permissao: Permissao): Promise<Usuario> {
     throw new Error("Acesso negado: você não tem permissão para esta ação.");
   }
   return usuario;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Autorização (uso em Server Actions e páginas)                              */
+/* -------------------------------------------------------------------------- */
+
+/** Resultado padrão de uma verificação de autorização. */
+export type ResultadoAutorizacao =
+  | { ok: true; usuario: Usuario }
+  | { ok: false; erro: string };
+
+/**
+ * Verifica sessao + permissao sem lancar excecao.
+ *
+ * Use em Server Actions: o retorno vira `{ ok: false, erro }`, que o
+ * formulario traduz em uma mensagem para a pessoa usuaria. Lancar excecao
+ * resultaria em uma tela de erro 500 em vez de uma recusa compreensivel.
+ */
+export async function verificarPermissao(permissao: Permissao): Promise<ResultadoAutorizacao> {
+  const usuario = await usuarioAtual();
+  if (!usuario) {
+    return { ok: false, erro: "Sessão expirada. Entre novamente." };
+  }
+  if (!papelPermite(usuario.papel, permissao)) {
+    return {
+      ok: false,
+      erro: "Você não tem permissão para executar esta ação.",
+    };
+  }
+  return { ok: true, usuario };
+}
+
+/**
+ * Usuario com a permissao exigida, ou `null`.
+ *
+ * Use nas paginas: quando o resultado e `null`, a rota renderiza a tela de
+ * acesso negado em vez de exibir (ou esconder silenciosamente) o conteudo.
+ */
+export async function usuarioComPermissao(permissao: Permissao): Promise<Usuario | null> {
+  const usuario = await usuarioAtual();
+  if (!usuario) redirect("/login");
+  return papelPermite(usuario.papel, permissao) ? usuario : null;
+}
+
+/** Indica se o papel atual pode executar a permissao informada. */
+export function usuarioPode(usuario: Usuario | null, permissao: Permissao): boolean {
+  return usuario !== null && papelPermite(usuario.papel, permissao);
 }
 
 /** Registra uma acao no log de auditoria. */

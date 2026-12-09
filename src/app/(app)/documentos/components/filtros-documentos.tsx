@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Filter, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
-import { ROTULO_ENTIDADE } from "../../atendidos/components/rotulos";
+import { ROTULO_ENTIDADE } from "@/components/comuns/rotulos";
 
 export interface ValoresFiltroDocumentos {
   q: string;

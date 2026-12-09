@@ -83,6 +83,14 @@ pnpm build
 pnpm start
 ```
 
+> **Onde rodar.** O banco é um arquivo SQLite. Na máquina da instituição ele
+> fica em `data/vinculo.db` e os dados persistem normalmente — esse é o
+> cenário de produção do projeto. Em hospedagem serverless (Vercel) o
+> diretório do projeto é somente leitura: o sistema cai para o diretório
+> temporário, funciona, e avisa na tela que o armazenamento é efêmero. O
+> passo a passo (incluindo como usar um volume persistente e como configurar
+> backup automático) está em [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
 ### Contas de demonstração
 
 | Papel | E-mail | Senha |
@@ -95,7 +103,8 @@ pnpm start
 | Doador | `doador@apae.pr` | `vinculo@2026` |
 
 > Os dados do protótipo são **fictícios**. Antes de qualquer uso real, substitua-os
-> e registre o consentimento da instituição (ver seção 5).
+> e registre o consentimento da instituição (ver seção 5). As senhas acima
+> servem apenas para a demonstração: troque-as em **Minha conta**.
 
 ### Scripts disponíveis
 
@@ -107,6 +116,7 @@ pnpm start
 | `pnpm typecheck` | Checagem de tipos (Next + TypeScript) |
 | `pnpm lint` | Análise estática com Oxlint |
 | `pnpm lint:fix` | Análise estática corrigindo o que é seguro |
+| `pnpm verify` | Lint + tipos + testes em uma única comando |
 | `pnpm test` | Testes unitários (Vitest) |
 | `pnpm test:e2e` | Teste end-to-end (Playwright, requer servidor rodando) |
 | `pnpm db:seed` | Popula o banco com dados de demonstração |
@@ -124,8 +134,14 @@ pnpm start
 | **Secretaria** | Registros administrativos, agenda, comunicação, doações, despesas, estoque |
 | **Equipe pedagógica** | Prontuários de atendimento, agenda, documentação pedagógica |
 | **Multiprofissional** | Atendimentos da equipe de saúde, agenda, consulta de cadastros |
-| **Família** | Apenas os próprios dados, agenda e comunicados |
-| **Doador** | Próprias doações e canais de comunicação |
+| **Família** | Agenda institucional e comunicados |
+| **Doador** | Comunicados da instituição |
+
+> As permissões são verificadas **no servidor**, em cada Server Action e em
+> cada rota — esconder um botão na interface não é o controle de acesso. A
+> matriz completa está em `src/lib/rbac.ts` e é exibida na tela de Configurações.
+
+Troca de senha: **Minha conta** (menu do usuário, no topo da tela).
 
 A matriz completa está em `src/lib/rbac.ts` e é exibida na tela de Configurações.
 
@@ -170,6 +186,7 @@ vinculo/
 ├── docs/
 │   ├── CONTRATO.md          # convenções de UI e arquitetura
 │   ├── ARQUITETURA.md       # decisões técnicas e diagrama de dados
+│   ├── DEPLOY.md            # guia de implantação (local, Vercel, backup)
 │   └── telas/               # capturas de tela dos módulos (verificação visual)
 ├── e2e/
 │   └── smoke.spec.ts        # teste end-to-end do fluxo principal
@@ -185,20 +202,28 @@ vinculo/
 └── src/
     ├── app/
     │   ├── (app)/           # rotas autenticadas (shell com sidebar)
-    │   ├── api/auth/        # login e logout
+    │   │   ├── conta/       # "Minha conta" (troca de senha)
+    │   │   └── <módulo>/    # uma pasta por módulo (page.tsx + components/)
+    │   ├── api/
+    │   │   ├── auth/        # login e logout
+    │   │   └── health/       # verificação de saúde do serviço
     │   ├── login/           # tela de acesso
     │   └── offline/         # fallback do PWA
     ├── components/
     │   ├── ui/              # primitivos (button, card, dialog, table, input…)
     │   ├── layout/          # shell (sidebar, topbar, service worker)
-    │   ├── comuns/          # cabeçalho, KPIs, gráficos
+    │   ├── comuns/          # cabeçalho, KPIs, gráficos, acesso negado
     │   └── auth/            # formulário de login
     └── lib/
-        ├── db/              # client + schema.sql
+        ├── db/              # client + schema + bootstrap do usuário inicial
         ├── consultas/       # leituras por módulo
-        ├── acoes/           # Server Actions
+        ├── acoes/           # Server Actions (com autorização no servidor)
+        ├── auth/            # sessão, senhas e autorização
+        ├── env.ts           # variáveis de ambiente centralizadas
+        ├── rate-limit.ts    # proteção contra força bruta no login
         ├── rbac.ts          # matriz de permissões
-        ├── validacao.ts     # schemas Zod + rótulos PT-BR
+        ├── validacao/          # schemas Zod, rótulos e sequências (barrel)
+        ├── formularios.ts      # utilitários de formulário (FormData)
         └── utils.ts         # formatadores
 ```
 

@@ -35,7 +35,7 @@ src/
     db/client.ts           <-- run(), query(), queryOne(), transaction(), now(), today()
     consultas/*.ts         <-- consultas de leitura
     acoes/*.ts             <-- Server Actions
-    validacao.ts           <-- schemas zod + rótulos
+    validacao/             <-- schemas zod + rótulos + sequências
     rbac.ts                <-- permissões
     utils.ts               <-- cn(), formatadores
 ```
@@ -175,7 +175,8 @@ Toda listagem usa `TableEmpty` ou `EmptyState` — nunca uma tabela vazia sem fe
 
 ## 7. Rotulos PT-BR
 
-Todos os rótulos já existem em `@/lib/validacao.ts`. **Não duplique**: importe
+Todos os rótulos já existem em `@/lib/validacao` (e nos mapas de `@/lib/rotulos`).
+**Não duplique**: importe
 `rotuloSexo`, `rotuloCondicao`, `rotuloSituacao`, `rotuloTipoAtendimento`,
 `rotuloStatusAtendimento`, `rotuloTipoDoacao`, `rotuloDoadorTipo`,
 `rotuloStatusDoacao`, `rotuloCategoriaDespesa`, `rotuloStatusDespesa`,

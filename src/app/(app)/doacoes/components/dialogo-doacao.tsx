@@ -22,7 +22,7 @@ import {
   ROTULO_FORMA_PAGAMENTO,
   ROTULO_STATUS_DOACAO,
   ROTULO_TIPO_DOACAO,
-} from "./rotulos";
+} from "@/lib/rotulos";
 
 /** Dialogo de registro de doacao com validacao campo a campo. */
 export function DialogoDoacao({ dataPadrao }: { dataPadrao: string }) {

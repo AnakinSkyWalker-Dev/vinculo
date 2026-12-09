@@ -1,5 +1,6 @@
 import { exigirUsuario } from "@/lib/auth";
 import { permissoesDoPapel, PAPEL_ROTULO } from "@/lib/rbac";
+import { dbEhEfemero } from "@/lib/db/client";
 import { EstruturaApp } from "@/components/layout/estrutura-app";
 
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
@@ -13,6 +14,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
         email: usuario.email,
         papelRotulo: PAPEL_ROTULO[usuario.papel],
       }}
+      ambienteEfemero={dbEhEfemero()}
     >
       {children}
     </EstruturaApp>

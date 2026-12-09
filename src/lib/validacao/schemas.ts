@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CHAVES_INDICADOR, SEQUENCIAS, SEQUENCIAS_COM, SEQUENCIAS_FIN } from "./sequencias";
 
 /* -------------------------------------------------------------------------- */
 /* Utilidades                                                                  */
@@ -43,66 +44,6 @@ export const valorMonetario = z.coerce
 /* -------------------------------------------------------------------------- */
 /* Módulo 1 — Registros administrativos                                        */
 /* -------------------------------------------------------------------------- */
-
-export const SEQUENCIAS = {
-  condicao: ["deficiencia_intelectual", "deficiencia_multiple", "autismo", "paralisia_cerebral", "deficiencia_auditiva", "deficiencia_visual", "atraso_do_desenvolvimento", "outra"],
-  sexo: ["feminino", "masculino", "outro", "nao_informado"],
-  vinculo: ["mae", "pai", "responsavel_legal", "avo", "tutor", "outro"],
-  situacao: ["ativo", "inativo", "egresso"],
-  tipoAtendimento: ["pedagogico", "fonoaudiologico", "psicopedagogico", "fisioterapia", "terapia_ocupacional", "psicologico", "assistencia_social", "outro"],
-  statusAtendimento: ["agendado", "realizado", "cancelado", "faltou"],
-} as const;
-
-export const rotuloSexo: Record<string, string> = {
-  feminino: "Feminino",
-  masculino: "Masculino",
-  outro: "Outro",
-  nao_informado: "Não informado",
-};
-
-export const rotuloCondicao: Record<string, string> = {
-  deficiencia_intelectual: "Deficiência intelectual",
-  deficiencia_multiple: "Deficiência múltipla",
-  autismo: "Autismo",
-  paralisia_cerebral: "Paralisia cerebral",
-  deficiencia_auditiva: "Deficiência auditiva",
-  deficiencia_visual: "Deficiência visual",
-  atraso_do_desenvolvimento: "Atraso do desenvolvimento",
-  outra: "Outra condição",
-};
-
-export const rotuloVinculo: Record<string, string> = {
-  mae: "Mãe",
-  pai: "Pai",
-  responsavel_legal: "Responsável legal",
-  avo: "Avô/avó",
-  tutor: "Tutor",
-  outro: "Outro",
-};
-
-export const rotuloSituacao: Record<string, string> = {
-  ativo: "Ativo",
-  inativo: "Inativo",
-  egresso: "Egresso",
-};
-
-export const rotuloTipoAtendimento: Record<string, string> = {
-  pedagogico: "Atendimento pedagógico",
-  fonoaudiologico: "Fonoaudiológico",
-  psicopedagogico: "Psicopedagógico",
-  fisioterapia: "Fisioterapia",
-  terapia_ocupacional: "Terapia ocupacional",
-  psicologico: "Psicológico",
-  assistencia_social: "Assistência social",
-  outro: "Outro",
-};
-
-export const rotuloStatusAtendimento: Record<string, string> = {
-  agendado: "Agendado",
-  realizado: "Realizado",
-  cancelado: "Cancelado",
-  faltou: "Faltou",
-};
 
 export const schemaResponsavel = z.object({
   nome: textoObrigatorio,
@@ -155,72 +96,6 @@ export const schemaDocumento = z.object({
 /* Módulo 2 — Doações, despesas e estoque                                       */
 /* -------------------------------------------------------------------------- */
 
-export const SEQUENCIAS_FIN = {
-  tipoDoacao: ["financeira", "material", "servico"],
-  doadorTipo: ["pessoa_fisica", "pessoa_juridica", "anonimo", "campanha", "governo"],
-  statusDoacao: ["registrada", "confirmada", "anulada"],
-  categoriaDespesa: [
-    "material_consumivel",
-    "alimentacao",
-    "manutencao",
-    "transporte",
-    "equipamento",
-    "evento",
-    "capacitacao",
-    "servicos",
-    "outros",
-  ],
-  statusDespesa: ["registrada", "paga", "anulada"],
-  formaPagamento: ["dinheiro", "pix", "transferencia", "cartao", "cheque", "outro"],
-} as const;
-
-export const rotuloTipoDoacao: Record<string, string> = {
-  financeira: "Financeira",
-  material: "Material",
-  servico: "Serviço",
-};
-
-export const rotuloDoadorTipo: Record<string, string> = {
-  pessoa_fisica: "Pessoa física",
-  pessoa_juridica: "Pessoa jurídica",
-  anonimo: "Anônimo",
-  campanha: "Campanha",
-  governo: "Governo",
-};
-
-export const rotuloStatusDoacao: Record<string, string> = {
-  registrada: "Registrada",
-  confirmada: "Confirmada",
-  anulada: "Anulada",
-};
-
-export const rotuloCategoriaDespesa: Record<string, string> = {
-  material_consumivel: "Material de consumo",
-  alimentacao: "Alimentação",
-  manutencao: "Manutenção",
-  transporte: "Transporte",
-  equipamento: "Equipamento",
-  evento: "Evento",
-  capacitacao: "Capacitação",
-  servicos: "Serviços",
-  outros: "Outros",
-};
-
-export const rotuloStatusDespesa: Record<string, string> = {
-  registrada: "Registrada",
-  paga: "Paga",
-  anulada: "Anulada",
-};
-
-export const rotuloFormaPagamento: Record<string, string> = {
-  dinheiro: "Dinheiro",
-  pix: "Pix",
-  transferencia: "Transferência",
-  cartao: "Cartão",
-  cheque: "Cheque",
-  outro: "Outro",
-};
-
 export const schemaDoacao = z.object({
   tipo: z.enum(SEQUENCIAS_FIN.tipoDoacao),
   doador_nome: textoObrigatorio,
@@ -267,53 +142,6 @@ export const schemaMovimentoEstoque = z.object({
 /* Módulo 3 — Agenda e comunicação                                              */
 /* -------------------------------------------------------------------------- */
 
-export const SEQUENCIAS_COM = {
-  tipoEvento: ["atendimento", "reuniao", "evento", "campanha", "capacitacao", "visita"],
-  tipoComunicacao: ["aviso", "lembrete", "convite", "cobranca", "pesquisa", "relatorio"],
-  canal: ["whatsapp", "email", "sms", "presencial"],
-  statusComunicacao: ["rascunho", "agendado", "enviado"],
-  statusDestinatario: ["pendente", "enviado", "lido", "respondido", "falhou"],
-} as const;
-
-export const rotuloTipoEvento: Record<string, string> = {
-  atendimento: "Atendimento",
-  reuniao: "Reunião",
-  evento: "Evento",
-  campanha: "Campanha",
-  capacitacao: "Capacitação",
-  visita: "Visita",
-};
-
-export const rotuloTipoComunicacao: Record<string, string> = {
-  aviso: "Aviso",
-  lembrete: "Lembrete",
-  convite: "Convite",
-  cobranca: "Cobrança",
-  pesquisa: "Pesquisa",
-  relatorio: "Relatório",
-};
-
-export const rotuloCanal: Record<string, string> = {
-  whatsapp: "WhatsApp",
-  email: "E-mail",
-  sms: "SMS",
-  presencial: "Presencial",
-};
-
-export const rotuloStatusComunicacao: Record<string, string> = {
-  rascunho: "Rascunho",
-  agendado: "Agendado",
-  enviado: "Enviado",
-};
-
-export const rotuloStatusDestinatario: Record<string, string> = {
-  pendente: "Pendente",
-  enviado: "Enviado",
-  lido: "Lido",
-  respondido: "Respondido",
-  falhou: "Falhou",
-};
-
 export const schemaEvento = z.object({
   titulo: textoObrigatorio,
   descricao: textoOpcional,
@@ -345,41 +173,6 @@ export const schemaTemplate = z.object({
 /* -------------------------------------------------------------------------- */
 /* Indicadores e configurações                                                  */
 /* -------------------------------------------------------------------------- */
-
-export const CHAVES_INDICADOR = [
-  "percentual_registros_completos",
-  "tempo_medio_busca_minutos",
-  "duplicidades_erros",
-  "percentual_despesas_doacoes_registradas",
-  "tempo_resposta_familias_horas",
-  "avisos_enviados",
-  "participacao_treinamento",
-  "satisfacao_equipe",
-] as const;
-
-export type ChaveIndicador = (typeof CHAVES_INDICADOR)[number];
-
-export const ROTULO_INDICADOR: Record<ChaveIndicador, string> = {
-  percentual_registros_completos: "Registros completos",
-  tempo_medio_busca_minutos: "Tempo médio para localizar uma informação",
-  duplicidades_erros: "Duplicidades e erros",
-  percentual_despesas_doacoes_registradas: "Despesas e doações registradas",
-  tempo_resposta_familias_horas: "Tempo de resposta às famílias",
-  avisos_enviados: "Avisos enviados",
-  participacao_treinamento: "Participação no treinamento",
-  satisfacao_equipe: "Satisfação da equipe",
-};
-
-export const UNIDADE_INDICADOR: Record<ChaveIndicador, string> = {
-  percentual_registros_completos: "%",
-  tempo_medio_busca_minutos: "min",
-  duplicidades_erros: "registros",
-  percentual_despesas_doacoes_registradas: "%",
-  tempo_resposta_familias_horas: "h",
-  avisos_enviados: "avisos",
-  participacao_treinamento: "%",
-  satisfacao_equipe: "1 a 5",
-};
 
 export const schemaIndicador = z.object({
   chave: z.enum(CHAVES_INDICADOR),

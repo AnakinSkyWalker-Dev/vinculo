@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/input";
 import { alternarSituacaoAtendido } from "@/lib/acoes/pessoas";
 import { SEQUENCIAS } from "@/lib/validacao";
-import { rotuloSituacaoExibido } from "./rotulos";
+import { rotuloSituacaoExibido } from "@/components/comuns/rotulos";
 
 /** Altera a situacao do atendido (ativo, inativo ou egresso). */
 export function AlternarSituacao({

@@ -22,7 +22,7 @@ projeto PIESC (APAE de Manoel Ribas).
 │  └───────┬───────┘  └────────┬─────────┘  └───────────────┘  │
 │          │                   │                                 │
 │  ┌───────┴───────────────────┴─────────┐                       │
-│  │  lib/rbac.ts  ·  lib/validacao.ts  │                       │
+│  │  lib/rbac.ts  ·  lib/validacao/                       │                       │
 │  │  lib/auth.ts  (sessão + auditoria)  │                       │
 │  └───────────────────┬─────────────────┘                       │
 └──────────────────────┼───────────────────────────────────────┘
@@ -79,7 +79,7 @@ exibir na tela de configuração.
 ### 2.4 Server Actions + Zod
 
 Toda escrita passa por uma Server Action que:
-1. exige sessão válida (`exigirUsuario`),
+1. exige sessão válida **e a permissão do papel** (`verificarPermissao`),
 2. valida a entrada com Zod,
 3. executa em transação quando há múltiplas tabelas,
 4. registra a ação na trilha de auditoria,
@@ -168,7 +168,7 @@ Formulário (Client Component)
    │  <form action={salvarDoacao}>
    ▼
 Server Action "salvarDoacao"          src/lib/acoes/financeiro.ts
-   │  1. exigirUsuario()              → sem sessão: redireciona ao /login
+   │  1. verificarPermissao("doacoes:editar") → sem sessão/permissão: recusa
    │  2. schemaDoacao.safeParse()     → zod: valida e coage tipos
    │  3. run("INSERT INTO doacoes …")
    │  4. registrarAuditoria(…)
@@ -190,9 +190,10 @@ Toast de sucesso  +  tabela atualizada sem recarregar a página
 | Sessão | Token aleatório de 32 bytes; apenas o **hash SHA-256** é gravado no banco |
 | Cookie | `httpOnly`, `sameSite=lax`, `secure` em produção, expiração de 7 dias |
 | SQL | Exclusivamente **prepared statements** — nenhum concatenamento de entrada |
-| Autorização | Verificada no servidor em cada Server Action (`exigirUsuario` + RBAC) |
+| Autorização | Verificada no servidor em cada Server Action (`verificarPermissao` + RBAC) e em cada rota |
 | Auditoria | Toda escrita registrada com autor, ação, entidade e data |
-| Cabeçalhos | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` |
+| Cabeçalhos | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security` e CSP em produção |
+| Força bruta | Limitador de tentativas por IP + e-mail no login (8 falhas / 15 min) |
 | Erros | Mensagens de validação por campo; erros de SQL nunca chegam ao usuário |
 
 ---
@@ -217,12 +218,12 @@ Definido no relatório (seção 1.5.5), e mantido no código:
 
 | Necessidade | Onde mexer |
 |---|---|
-| Novo campo em `atendidos` | `schema.sql` → `consultas/pessoas.ts` → `validacao.ts` → formulário |
+| Novo campo em `atendidos` | `db/schema.ts` → `consultas/pessoas.ts` → `validacao/` → formulário |
 | Novo módulo | rota em `src/app/(app)/<modulo>/` + `consultas/` + `acoes/` |
 | Nova permissão | `PERMISSOES` e `MATRIZ` em `src/lib/rbac.ts` |
-| Novo indicador | `CHAVES_INDICADOR` e `ROTULO_INDICADOR` em `validacao.ts` |
+| Novo indicador | `CHAVES_INDICADOR` e `ROTULO_INDICADOR` em `validacao/` |
 | Novo papel | `PAPEIS`, `MATRIZ` em `rbac.ts` + `seed.ts` |
 | Nova cor da marca | `globals.css` → bloco `@theme` |
 
-Ao adicionar uma tabela, inclua o `CREATE TABLE` em `schema.sql` (é
+Ao adicionar uma tabela, inclua o `CREATE TABLE` em `src/lib/db/schema.ts` (é
 idempotente) e o `DELETE FROM` correspondente em `scripts/reset.ts`.

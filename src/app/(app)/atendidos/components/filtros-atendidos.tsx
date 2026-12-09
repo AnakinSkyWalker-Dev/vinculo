@@ -6,7 +6,7 @@ import { Filter, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { SEQUENCIAS } from "@/lib/validacao";
-import { rotuloCondicaoExibido, rotuloSituacaoExibido } from "./rotulos";
+import { rotuloCondicaoExibido, rotuloSituacaoExibido } from "@/components/comuns/rotulos";
 import type { OpcaoResponsavel } from "./formulario-atendido";
 
 export interface ValoresFiltroAtendidos {

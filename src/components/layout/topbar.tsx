@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, LogOut, Monitor, Moon, Sun, Type, Check } from "lucide-react";
+import { Bell, Check, KeyRound, LogOut, Monitor, Moon, Sun, Type } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface SessaoUsuario {
@@ -209,6 +210,15 @@ export function TopBar({ usuario }: { usuario: SessaoUsuario }) {
                 {usuario.papelRotulo}
               </p>
             </div>
+            <Link
+              href="/conta"
+              role="menuitem"
+              className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+              onClick={() => setMenuAberto(false)}
+            >
+              <KeyRound className="size-4" />
+              Minha conta
+            </Link>
             <button
               type="button"
               role="menuitem"
