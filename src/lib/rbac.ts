@@ -144,8 +144,19 @@ export function permissoesDoPapel(papel: Papel): Permissao[] {
   return [...MATRIZ[papel]];
 }
 
-export function papelPermite(papel: Papel, permissao: Permissao): boolean {
-  return MATRIZ[papel].has(permissao);
+/**
+ * Verifica se o papel pode executar a permissao.
+ *
+ * A `direcao` e o nivel mais alto do sistema: executa qualquer acao, inclusive
+ * permissoes futuras que ainda nao entram no catalogo `PERMISSOES`. Por isso a
+ * segunda sobrecarga aceita qualquer texto — uma permissao nova nao exige
+ * mexer na matriz. Os demais papeis seguem a matriz fechada.
+ */
+export function papelPermite(papel: Papel, permissao: Permissao): boolean;
+export function papelPermite(papel: Papel, permissao: string): boolean;
+export function papelPermite(papel: Papel, permissao: string): boolean {
+  if (papel === "direcao") return true;
+  return MATRIZ[papel].has(permissao as Permissao);
 }
 
 export function ehPapel(papel: string | null | undefined, ...esperados: Papel[]): boolean {

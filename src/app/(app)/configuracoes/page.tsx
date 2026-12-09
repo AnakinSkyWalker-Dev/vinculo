@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableEmp
 import { CabecalhoPagina } from "@/components/comuns/cabecalho-pagina";
 import { FormularioUsuario } from "./components/formulario-usuario";
 import { BotaoBackup } from "./components/botao-backup";
+import { AcoesUsuario } from "./components/acoes-usuario";
 import { exigirUsuario } from "@/lib/auth";
 import { ehPapel, PAPEL_DESCRICAO, PAPEL_ROTULO, permissoesDoPapel, type Papel } from "@/lib/rbac";
 import { query, queryOne } from "@/lib/db/client";
@@ -164,6 +165,7 @@ export default async function PaginaConfiguracoes() {
                 <TableHead>Papel</TableHead>
                 <TableHead>Último acesso</TableHead>
                 <TableHead>Situação</TableHead>
+                <TableHead className="text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -183,6 +185,9 @@ export default async function PaginaConfiguracoes() {
                     <Badge variante={u.ativo ? "sucesso" : "neutro"}>
                       {u.ativo ? "Ativo" : "Inativo"}
                     </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <AcoesUsuario usuario={u} proprio={u.id === usuario.id} />
                   </TableCell>
                 </TableRow>
               ))}

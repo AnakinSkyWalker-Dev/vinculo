@@ -79,6 +79,27 @@ describe("matriz de permissoes (RBAC)", () => {
     }
   });
 
+  it("a direcao e super-admin: permite qualquer permissao, inclusive futuras", () => {
+    // Todas as permissoes do catalogo seguem liberadas.
+    for (const permissao of PERMISSOES) {
+      expect(papelPermite("direcao", permissao)).toBe(true);
+    }
+    // Permissao que ainda nao existe no catalogo: a direcao pode executar.
+    expect(papelPermite("direcao", "modulo:novo")).toBe(true);
+    expect(papelPermite("direcao", "")).toBe(true);
+  });
+
+  it("os demais papeis nao recebem permissoes fora da matriz", () => {
+    for (const papel of PAPEIS) {
+      if (papel === "direcao") continue;
+      expect(papelPermite(papel, "modulo:novo")).toBe(false);
+    }
+    // A matriz continua valendo para os demais papeis.
+    expect(papelPermite("secretaria", "usuarios:ver")).toBe(true);
+    expect(papelPermite("secretaria", "usuarios:editar")).toBe(false);
+    expect(papelPermite("pedagogico", "usuarios:editar")).toBe(false);
+  });
+
   it("ehPapel funciona com valores nulos", () => {
     expect(ehPapel(null, "direcao")).toBe(false);
     expect(ehPapel(undefined, "direcao")).toBe(false);
