@@ -1,0 +1,20 @@
+# Arquivos que nao devem ser enviados no deploy feito pela CLI da Vercel.
+#
+# O deploy pelo Git ja respeita o .gitignore; a CLI envia o conteudo do disco,
+# e por isso o banco local (data/), os arquivos de ambiente e os resultados de
+# teste acabariam no pacote da aplicacao.
+#
+# O banco NUNCA deve ser enviado: em serverless o sistema cria o proprio banco
+# temporario no primeiro acesso.
+
+data/
+test-results/
+playwright-report/
+blob-report/
+
+.env
+.env.*
+!.env.example
+
+*.tsbuildinfo
+next-env.d.ts
