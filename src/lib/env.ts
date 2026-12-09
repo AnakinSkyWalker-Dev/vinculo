@@ -28,9 +28,17 @@ export const DB_PATH = process.env.VINCULO_DB_PATH;
  *
  * Sem essas variaveis o sistema sobe sem usuarios e ninguem consegue entrar —
  * o que e intencional: nao existe senha padrao em producao.
+ *
+ * `VINCULO_ADMIN_SENHA_HASH` e a forma recomendada: o ambiente guarda apenas
+ * o hash da senha (formato `scrypt$<salt>$<hash>`), nunca a senha em texto
+ * puro. Gere o hash com `pnpm gen:hash`.
+ *
+ * `VINCULO_ADMIN_SENHA` continua existindo como alternativa legada (senha em
+ * texto puro). Se as duas estiverem definidas, o hash tem preferencia.
  */
 export const ADMIN_INICIAL_EMAIL = process.env.VINCULO_ADMIN_EMAIL ?? "";
 export const ADMIN_INICIAL_SENHA = process.env.VINCULO_ADMIN_SENHA ?? "";
+export const ADMIN_INICIAL_SENHA_HASH = process.env.VINCULO_ADMIN_SENHA_HASH?.trim() ?? "";
 
 /**
  * Segredo compartilhado entre as instancias do servidor.
@@ -46,22 +54,12 @@ export const ADMIN_INICIAL_SENHA = process.env.VINCULO_ADMIN_SENHA ?? "";
 export const SEGREDO_SESSAO = process.env.VINCULO_SESSION_SECRET?.trim() ?? "";
 
 /**
- * Senha dos usuarios de demonstracao criados pela semeadura automatica.
+ * Senha dos usuarios de demonstracao criados pelo script `pnpm db:seed`.
  *
  * Em desenvolvimento vale `vinculo@2026`; em producao precisa vir do
  * ambiente (`VINCULO_SENHA_SEED`).
  */
 export const SENHA_SEED = process.env.VINCULO_SENHA_SEED?.trim() ?? "";
-
-/**
- * Controle da semeadura automatica dos dados de demonstracao.
- *
- * - `true`: semeia sempre que o banco estiver sem os dados de demonstracao;
- * - `false`: nunca semeia;
- * - ausente (padrao): semeia apenas quando o armazenamento e efemero
- *   (serverless), onde o banco e recriado a cada deploy.
- */
-export const SEMEAR_DEMO = (process.env.VINCULO_SEMEAR_DEMO ?? "").trim().toLowerCase();
 
 /**
  * Exibe as credenciais de demonstracao na tela de login.

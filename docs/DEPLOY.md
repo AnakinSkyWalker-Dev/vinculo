@@ -18,9 +18,7 @@ Onde ele roda muda o que significa "produção":
 > diferente — o usuário criado em uma instância pode não existir na outra.
 > Por isso o sistema define **`VINCULO_SESSION_SECRET`**: com esse segredo, a
 > sessão passa a viajar assinada dentro do cookie e é reconhecida por
-> qualquer instância, sem depender do banco (veja 4.3). Os dados de
-> demonstração também são inseridos automaticamente em cada instância, então
-> todas exibem o mesmo conteúdo de exemplo.
+> qualquer instância, sem depender do banco (veja 4.3).
 
 ---
 
@@ -45,6 +43,10 @@ pnpm verify                  # lint + typecheck + testes
 O `pnpm db:seed` cria seis contas de demonstração (uma por papel) com a senha
 `vinculo@2026`. **Troque essa senha** antes de qualquer uso real — a troca pode
 ser feita pela própria pessoa usuária, em **Minha conta**.
+
+Os dados de demonstração **não** são criados automaticamente pelo sistema:
+em produção o banco começa vazio, apenas com o usuário inicial definido no
+ambiente (veja 4.4).
 
 Em produção, defina `VINCULO_SENHA_SEED` para que o `seed` não use a senha
 fixa do código.
@@ -112,7 +114,8 @@ ou storage da instituição (regra 3-2-1 do backup). Em Linux:
 
 ### 3.5 Checklist de produção
 
-- [ ] Senha de todas as contas de demonstração trocada (ou contas recriadas)
+- [ ] `VINCULO_ADMIN_SENHA_HASH` definida (veja 4.5) — nunca a senha em texto puro
+- [ ] Contas de demonstração trocadas ou removidas (se `pnpm db:seed` foi executado neste banco)
 - [ ] `NODE_ENV=production` (cookies de sessão passam a ser `secure`)
 - [ ] `data/` com permissão de escrita apenas pelo usuário do serviço
 - [ ] Backup automático configurado e testado
@@ -141,10 +144,10 @@ Variáveis de ambiente no painel do projeto:
 | Variável | Obrigatória | Para que serve |
 |---|---|---|
 | `VINCULO_ADMIN_EMAIL` | sim (1ª implantação) | E-mail do usuário inicial, criado quando o banco está vazio |
-| `VINCULO_ADMIN_SENHA` | sim (1ª implantação) | Senha do usuário inicial (mínimo de 8 caracteres) |
+| `VINCULO_ADMIN_SENHA_HASH` | sim (1ª implantação) | **Hash** da senha do usuário inicial. É a forma recomendada (veja 4.5) |
+| `VINCULO_ADMIN_SENHA` | não | Alternativa legada: senha em texto puro. Só é usada se a variável de hash não existir |
 | `VINCULO_SESSION_SECRET` | **sim** | Segredo que assina o cookie de sessão (veja 4.3) |
 | `VINCULO_DB_PATH` | **não** | Caminho do banco. Sem ela, o sistema usa `/tmp` (efêmero) |
-| `VINCULO_SEMEAR_DEMO` | opcional | `true` insere os dados de demonstração mesmo fora do modo efêmero |
 | `NEXT_PUBLIC_VINCULO_EXIBIR_DEMO` | opcional | `true` exibe as credenciais de demonstração na tela de login |
 
 > **Atenção ao `VINCULO_DB_PATH` na Vercel.** Um caminho **relativo** (como
@@ -158,9 +161,9 @@ Variáveis de ambiente no painel do projeto:
 
 Fluxo da primeira implantação:
 
-1. Defina `VINCULO_ADMIN_EMAIL` e `VINCULO_ADMIN_SENHA`.
+1. Defina `VINCULO_ADMIN_EMAIL` e `VINCULO_ADMIN_SENHA_HASH` (veja 4.5).
 2. Faça o deploy.
-3. Acesse `/login` e entre com essas credenciais.
+3. Acesse `/login` e entre com a senha que você usou para gerar o hash.
 4. Troque a senha em **Minha conta**.
 
 O sistema cria o esquema e o usuário inicial automaticamente na primeira
@@ -217,24 +220,51 @@ que é o correto para a máquina da instituição, onde existe um único banco.
 
 ### 4.4 Dados de demonstração
 
-Quando o banco nasce vazio em armazenamento efêmero, o sistema insere
-automaticamente o conjunto de dados fictícios de demonstração (12 atendidos,
-246 atendimentos, agenda, finanças, estoque, comunicações e indicadores), para
-que a apresentação não mostre um sistema vazio.
+Os dados fictícios de demonstração são criados **apenas** pelo comando
+`pnpm db:seed`, para uso local. O sistema não semeia nada sozinho: em
+produção o banco começa vazio, apenas com o usuário inicial definido no
+ambiente (veja 4.5).
 
-As contas de demonstração recebem a **mesma senha** de `VINCULO_ADMIN_SENHA`:
+### 4.5 Senha do usuário inicial (`VINCULO_ADMIN_SENHA_HASH`)
 
-| E-mail | Papel |
-|---|---|
-| `direcao@apae.pr` | direção (acesso total) |
-| `secretaria@apae.pr` | secretaria |
-| `pedagogico@apae.pr` | pedagógico |
-| `saude@apae.pr` | saúde |
-| `familia@apae.pr` | família |
-| `doador@apae.pr` | doador |
+A senha do usuário inicial deve ser guardada **como hash**, nunca em texto
+puro.
 
-Em armazenamento persistente (máquina da instituição) a semeadura automática
-**não** acontece — use `pnpm db:seed` quando quiser os dados de exemplo.
+O motivo é simples: **o painel da hospedagem mostra o valor de cada variável
+de ambiente**. Quem tem acesso ao painel — um administrador da conta, um
+membro da equipe, uma captura de tela do próprio deploy — lê a senha em
+claro. Com o hash, o mesmo vazamento não dá acesso a nada: o valor exposto
+não é a senha, é um resumo irreversível (scrypt), e quem tiver o hash ainda
+precisa da senha para entrar.
+
+Gere o hash com:
+
+```bash
+echo "minha-senha-forte" | pnpm gen:hash
+```
+
+O comando imprime o hash e a linha pronta para colar:
+
+```
+VINCULO_ADMIN_SENHA_HASH=scrypt$<salt>$<hash>
+```
+
+Cole essa linha no painel da hospedagem, no lugar de `VINCULO_ADMIN_SENHA`.
+A variável legada `VINCULO_ADMIN_SENHA` (senha em texto puro) continua
+funcionando, mas só é usada quando `VINCULO_ADMIN_SENHA_HASH` não está
+definida — e, em produção, o sistema registra um aviso no log enquanto ela
+estiver em uso.
+
+**Troca de senha.** O hash do ambiente só vale enquanto o banco estiver
+vazio: o usuário inicial só é criado quando o banco ainda não tem nenhum
+usuário. O fluxo é:
+
+1. Gere um novo hash (`pnpm gen:hash`);
+2. Troque o valor de `VINCULO_ADMIN_SENHA_HASH` no painel;
+3. O sistema passa a usar o novo valor quando o banco ainda estiver vazio.
+
+Para trocar a senha de uma conta **que já existe** no banco, use a área
+**Minha conta** — é por lá que a troca é feita de verdade.
 
 ---
 
@@ -244,9 +274,9 @@ Em armazenamento persistente (máquina da instituição) a semeadura automática
 |---|---|---|
 | `VINCULO_DB_PATH` | `data/vinculo.db` (implícito) | Caminho do arquivo do banco. Relativo = a partir da raiz do projeto; absoluto = usado como está |
 | `VINCULO_ADMIN_EMAIL` | — | E-mail do usuário inicial (usado só quando o banco está vazio) |
-| `VINCULO_ADMIN_SENHA` | — | Senha do usuário inicial (mínimo de 8 caracteres) |
+| `VINCULO_ADMIN_SENHA_HASH` | — | **Hash** da senha do usuário inicial (`scrypt$<salt>$<hash>`). Gerado com `pnpm gen:hash` — é a forma recomendada (veja 4.5) |
+| `VINCULO_ADMIN_SENHA` | — | Alternativa legada: senha do usuário inicial em texto puro (mínimo de 8 caracteres). Só é usada se a variável de hash não existir |
 | `VINCULO_SESSION_SECRET` | — | Assina o cookie de sessão. **Obrigatório em serverless com mais de uma instância** |
-| `VINCULO_SEMEAR_DEMO` | automático | `true`/`false` controla a semeadura dos dados de demonstração |
 | `VINCULO_SENHA_SEED` | `vinculo@2026` em desenvolvimento | Senha usada pelo script `db:seed` |
 | `NEXT_PUBLIC_VINCULO_EXIBIR_DEMO` | `true` em desenvolvimento | Exibe as credenciais de demonstração na tela de login |
 | `NODE_ENV` | `production` | Define cookies `secure` e a Content-Security-Policy |
@@ -273,8 +303,8 @@ exibe o alerta de armazenamento efêmero. O endpoint `/api/health` mostra em
 |---|---|---|
 | `ENOENT: ... mkdir '/var/task/data'` | `VINCULO_DB_PATH` relativo na Vercel (diretório somente leitura) | Apague a variável: o sistema cai para `/tmp` sozinho. Só use caminho absoluto com volume montado |
 | Entra e volta para a tela de login | Sessão guardada no banco e a requisição caiu em outra instância | Defina `VINCULO_SESSION_SECRET` (veja 4.3) |
-| Sistema aparece vazio na Vercel | Banco efêmero sem os dados de demonstração | A semeadura automática resolve; confira se `VINCULO_ADMIN_SENHA` está definida |
+| Sistema aparece vazio na Vercel | Banco efêmero: os dados somem no próximo deploy | Comportamento esperado — use `pnpm db:seed` para o ambiente local ou um volume montado (veja 4.2) |
 | Tela branca no login | Schema não aplicado | Acesse `/api/health` e confira `acessivel` |
-| Ninguém consegue entrar | Banco sem usuários | Defina `VINCULO_ADMIN_EMAIL`/`VINCULO_ADMIN_SENHA` e recarregue o login |
+| Ninguém consegue entrar | Banco sem usuários | Defina `VINCULO_ADMIN_EMAIL` e `VINCULO_ADMIN_SENHA_HASH` (veja 4.5) e recarregue o login |
 | Erro de permissão em ação | RBAC aplicado (novo) | Verifique o papel da pessoa em Configurações |
 | Build falha com `LayoutProps` | Tipos do Next não gerados | Rode `pnpm typecheck` (o script já executa `next typegen`) |
