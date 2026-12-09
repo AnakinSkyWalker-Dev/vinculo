@@ -1,9 +1,9 @@
 import { DatabaseSync } from "node:sqlite";
-import { mkdirSync, writeFileSync, unlinkSync } from "node:fs";
-import os from "node:os";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { SCHEMA_SQL } from "./schema";
 import { DB_PATH as DB_PATH_CONFIGURADO } from "@/lib/env";
+import { resolverCandidatos, type CandidatoBanco, type OrigemBanco } from "./caminho";
 
 /**
  * Camada de persistencia sobre o SQLite embutido do Node (node:sqlite).
@@ -15,103 +15,159 @@ import { DB_PATH as DB_PATH_CONFIGURADO } from "@/lib/env";
  * backup seguro.
  *
  * Sobre o armazenamento: o banco vive em um arquivo. Em uma maquina da
- * instituição (producao real) ele fica em `data/vinculo.db`, no mesmo disco
+ * instituicao (producao real) ele fica em `data/vinculo.db`, no mesmo disco
  * do sistema. Em plataformas serverless (Vercel) o diretorio do projeto e
  * somente leitura e nao ha disco persistente, entao o sistema cai
  * automaticamente para o diretorio temporario (`/tmp`) e sinaliza o modo
  * efemero — os dados nao sobrevivem a um novo deploy. Para producao com
  * dados persistentes na Vercel, aponte `VINCULO_DB_PATH` para um volume
  * montado ou adote um banco gerenciado.
+ *
+ * Regra de ouro desta camada: **um caminho de banco invalido nunca derruba o
+ * sistema**. A conexao e resolvida por uma cadeia de candidatos (caminho
+ * configurado -> `data/` -> temporario) e so o primeiro que abrir de verdade
+ * e usado. A conexao tambem eLazy: o modulo pode ser importado sem tocar no
+ * disco, de modo que login, pagina de erro e health check continuem
+ * respondendo mesmo se o banco estiver indisponivel.
  */
 
 type GlobalWithDb = typeof globalThis & {
   __vinculoDb?: DatabaseSync;
-  __vinculoDbEfemero?: boolean;
+  __vinculoCandidato?: CandidatoBanco;
   __vinculoProfundidadeTransacao?: number;
 };
 
-/** Diretorio padrao do banco: `data/` dentro da raiz do projeto. */
-const DIR_PADRAO = path.join(process.cwd(), "data");
-
-/** Nome do arquivo do banco. */
-const ARQUIVO_BANCO = "vinculo.db";
-
 /**
- * Verifica se um diretorio pode ser criado e gravado.
+ * Abre um candidato: garante o diretorio, abre o arquivo, aplica os pragmas e
+ * cria o esquema.
  *
- * Em ambiente somente leitura (funcoes serverless) a criacao falha; nesse
- * caso usamos o diretorio temporario do sistema.
+ * Qualquer falha aqui (diretorio somente leitura, caminho invalido, arquivo
+ * corrompido) e capturada por quem chama, que tenta o proximo candidato.
  */
-function podeGravar(diretorio: string): boolean {
-  try {
-    mkdirSync(diretorio, { recursive: true });
-    const teste = path.join(diretorio, ".vinculo-teste-escrita");
-    writeFileSync(teste, "");
-    unlinkSync(teste);
-    return true;
-  } catch {
-    return false;
-  }
-}
+export function abrirCandidato(candidato: CandidatoBanco): DatabaseSync {
+  mkdirSync(path.dirname(candidato.caminho), { recursive: true });
 
-/** Resolve o caminho do banco e se ele esta em armazenamento efemero. */
-function resolverBanco(): { caminho: string; efemero: boolean } {
-  if (DB_PATH_CONFIGURADO) {
-    const configurado = path.isAbsolute(DB_PATH_CONFIGURADO)
-      ? DB_PATH_CONFIGURADO
-      : path.join(process.cwd(), DB_PATH_CONFIGURADO);
-    return { caminho: configurado, efemero: false };
-  }
-
-  const padrao = path.join(DIR_PADRAO, ARQUIVO_BANCO);
-  if (podeGravar(DIR_PADRAO)) return { caminho: padrao, efemero: false };
-
-  const temporario = path.join(os.tmpdir(), "vinculo");
-  return { caminho: path.join(temporario, ARQUIVO_BANCO), efemero: true };
-}
-
-const resolucao = resolverBanco();
-
-/** Caminho absoluto do arquivo do banco em uso. */
-const DB_PATH = resolucao.caminho;
-
-function openDatabase(): DatabaseSync {
-  const globalRef = globalThis as GlobalWithDb;
-  if (globalRef.__vinculoDb) return globalRef.__vinculoDb;
+  const db = new DatabaseSync(candidato.caminho);
 
   try {
-    mkdirSync(path.dirname(DB_PATH), { recursive: true });
+    // WAL: leituras nao bloqueiam escritas (essencial com varios usuarios).
+    // Alguns sistemas de arquivos (rede, tmpfs restrito) nao aceitam WAL; nesse
+    // caso o modo TRUNCATE mantem o sistema funcionando.
+    try {
+      db.exec("PRAGMA journal_mode = WAL;");
+    } catch {
+      db.exec("PRAGMA journal_mode = TRUNCATE;");
+    }
+
+    db.exec("PRAGMA foreign_keys = ON;");
+    db.exec("PRAGMA busy_timeout = 5000;");
+
+    // O esquema e idempotente (CREATE TABLE IF NOT EXISTS) e o SQL vem embutido
+    // no pacote de producao, sem depender de arquivo em disco.
+    db.exec(SCHEMA_SQL);
   } catch (erro) {
-    throw new Error(
-      `Nao foi possivel preparar o diretorio do banco (${path.dirname(DB_PATH)}): ` +
-        `${erro instanceof Error ? erro.message : "erro desconhecido"}. ` +
-        `Defina VINCULO_DB_PATH para um caminho gravavel.`,
-      { cause: erro },
-    );
+    try {
+      db.close();
+    } catch {
+      // Ignora: a falha original e a que importa.
+    }
+    throw erro;
   }
 
-  const db = new DatabaseSync(DB_PATH);
-
-  // WAL: leituras nao bloqueiam escritas (essencial com varios usuarios).
-  db.exec("PRAGMA journal_mode = WAL;");
-  db.exec("PRAGMA foreign_keys = ON;");
-  db.exec("PRAGMA busy_timeout = 5000;");
-
-  // O esquema e idempotente (CREATE TABLE IF NOT EXISTS) e o SQL vem embutido
-  // no pacote de producao, sem depender de arquivo em disco.
-  db.exec(SCHEMA_SQL);
-
-  globalRef.__vinculoDb = db;
-  globalRef.__vinculoDbEfemero = resolucao.efemero;
   return db;
 }
 
-/** Conexao singleton (sobrevive ao hot-reload do Next.js em dev). */
-export const db: DatabaseSync = openDatabase();
+/**
+ * Abre o banco usando o primeiro caminho utilizavel da cadeia de candidatos.
+ *
+ * Em caso de falha total, a mensagem lista **todas** as tentativas — assim
+ * ninguem precisa adivinhar qual caminho falhou e por que.
+ */
+export function abrirBanco(
+  candidatos: CandidatoBanco[] = resolverCandidatos({ dbPath: DB_PATH_CONFIGURADO }),
+): { db: DatabaseSync; candidato: CandidatoBanco } {
+  const falhas: string[] = [];
 
-/** Caminho do arquivo do banco em uso. */
+  for (const candidato of candidatos) {
+    try {
+      const db = abrirCandidato(candidato);
+      return { db, candidato };
+    } catch (erro) {
+      falhas.push(
+        `${candidato.descricao} -> ${erro instanceof Error ? erro.message : "erro desconhecido"}`,
+      );
+    }
+  }
+
+  throw new Error(
+    "Nao foi possivel abrir o banco de dados em nenhum caminho disponivel. " +
+      `Tentativas: ${falhas.join(" | ")}. ` +
+      "Verifique as permissoes de escrita ou defina VINCULO_DB_PATH para um caminho gravavel.",
+  );
+}
+
+/**
+ * Devolve a conexao aberta, abrindo-a no primeiro uso.
+ *
+ * Fica em `globalThis` para sobreviver ao hot-reload do Next.js em
+ * desenvolvimento e para reaproveitar a mesma conexao dentro de uma instancia
+ * serverless.
+ */
+function conexao(): DatabaseSync {
+  const globalRef = globalThis as GlobalWithDb;
+  if (globalRef.__vinculoDb) return globalRef.__vinculoDb;
+
+  const { db, candidato } = abrirBanco();
+  globalRef.__vinculoDb = db;
+  globalRef.__vinculoCandidato = candidato;
+
+  if (candidato.origem === "temporario") {
+    console.warn(
+      `[vinculo] Banco em armazenamento efemero (${candidato.caminho}). ` +
+        "Os dados nao sobrevivem a um novo deploy.",
+    );
+  } else {
+    console.warn(`[vinculo] Banco aberto em ${candidato.caminho} (${candidato.origem}).`);
+  }
+
+  return db;
+}
+
+/**
+ * Conexao com o banco.
+ *
+ * É um `Proxy` sobre a conexao real: nada e aberto ate a primeira consulta.
+ * Se o banco estiver indisponivel, o erro aparece na consulta (e a pagina de
+ * erro do Next.js mostra uma mensagem amigavel) em vez de derrubar o modulo
+ * inteiro — o que fazia a tela de login e o health check cairem junto.
+ */
+export const db: DatabaseSync = new Proxy({} as DatabaseSync, {
+  get(_alvo, propriedade) {
+    const real = conexao() as unknown as Record<string | symbol, unknown>;
+    const valor = real[propriedade];
+    return typeof valor === "function" ? valor.bind(real) : valor;
+  },
+}) as DatabaseSync;
+
+/**
+ * Candidato efetivamente em uso (undefined enquanto o banco nao abriu).
+ *
+ * Passa por uma funcao para o TypeScript nao estreitar o tipo do global
+ * depois do primeiro acesso.
+ */
+function candidatoAtual(): CandidatoBanco | undefined {
+  return (globalThis as GlobalWithDb).__vinculoCandidato;
+}
+
+/**
+ * Caminho absoluto do arquivo do banco em uso.
+ *
+ * Abre a conexao se ainda nao estiver aberta, para que o caminho informado
+ * seja sempre o caminho real do arquivo.
+ */
 export function getDbPath(): string {
-  return DB_PATH;
+  conexao();
+  return candidatoAtual()?.caminho ?? "";
 }
 
 /**
@@ -120,8 +176,32 @@ export function getDbPath(): string {
  * sejam digitados e perdidos.
  */
 export function dbEhEfemero(): boolean {
-  const globalRef = globalThis as GlobalWithDb;
-  return globalRef.__vinculoDbEfemero ?? resolucao.efemero;
+  const candidato = candidatoAtual();
+  if (candidato) return candidato.efemero;
+
+  try {
+    conexao();
+    return candidatoAtual()?.efemero ?? true;
+  } catch {
+    // Sem banco nao ha persistencia a prometer: assume efemero.
+    return true;
+  }
+}
+
+/**
+ * De onde veio o caminho do banco em uso ("configurado", "data" ou
+ * "temporario"). Usado no health check para diagnosticar implantacoes.
+ */
+export function origemBanco(): OrigemBanco | "indisponivel" {
+  const candidato = candidatoAtual();
+  if (candidato) return candidato.origem;
+
+  try {
+    conexao();
+    return candidatoAtual()?.origem ?? "indisponivel";
+  } catch {
+    return "indisponivel";
+  }
 }
 
 /**
@@ -184,9 +264,9 @@ export function transaction<T>(fn: () => T): T {
   db.exec("BEGIN");
   globalRef.__vinculoProfundidadeTransacao = 1;
   try {
-    const result = fn();
+    const resultado = fn();
     db.exec("COMMIT");
-    return result;
+    return resultado;
   } catch (error) {
     try {
       db.exec("ROLLBACK");

@@ -130,8 +130,17 @@ Variáveis de ambiente no painel do projeto:
 |---|---|---|
 | `VINCULO_ADMIN_EMAIL` | sim (1ª implantação) | E-mail do usuário inicial, criado quando o banco está vazio |
 | `VINCULO_ADMIN_SENHA` | sim (1ª implantação) | Senha do usuário inicial (mínimo de 8 caracteres) |
-| `VINCULO_DB_PATH` | opcional | Caminho do banco. Sem ela, usa `/tmp` (efêmero) |
+| `VINCULO_DB_PATH` | **não** | Caminho do banco. Sem ela, o sistema usa `/tmp` (efêmero) |
 | `NEXT_PUBLIC_VINCULO_EXIBIR_DEMO` | opcional | `true` exibe as credenciais de demonstração na tela de login |
+
+> **Atenção ao `VINCULO_DB_PATH` na Vercel.** Um caminho **relativo** (como
+> `data/vinculo.db`) é resolvido a partir da raiz do projeto, que na Vercel é
+> `/var/task` — um diretório **somente leitura**. O `mkdir` falha e o sistema
+> não sobe. Deixe a variável **sem valor** na Vercel: o próprio código cai
+> para `/tmp` e mostra o aviso de armazenamento efêmero na tela.
+>
+> Só defina `VINCULO_DB_PATH` com um caminho **absoluto** apontando para um
+> volume montado (veja 4.2).
 
 Fluxo da primeira implantação:
 
@@ -151,7 +160,7 @@ requisição. Não existe senha padrão em produção.
 {
   "ok": true,
   "servico": "vinculo",
-  "banco": { "acessivel": true, "efemero": true, "usuarios": 1 }
+  "banco": { "acessivel": true, "efemero": true, "origem": "temporario", "usuarios": 1 }
 }
 ```
 
@@ -176,12 +185,26 @@ avisa na tela.
 
 | Variável | Padrão | Descrição |
 |---|---|---|
-| `VINCULO_DB_PATH` | `data/vinculo.db` | Caminho do arquivo do banco (absoluto ou relativo à raiz) |
+| `VINCULO_DB_PATH` | `data/vinculo.db` (implícito) | Caminho do arquivo do banco. Relativo = a partir da raiz do projeto; absoluto = usado como está |
 | `VINCULO_ADMIN_EMAIL` | — | E-mail do usuário inicial (usado só quando o banco está vazio) |
 | `VINCULO_ADMIN_SENHA` | — | Senha do usuário inicial (mínimo de 8 caracteres) |
 | `VINCULO_SENHA_SEED` | `vinculo@2026` em desenvolvimento | Senha usada pelo script `db:seed` |
 | `NEXT_PUBLIC_VINCULO_EXIBIR_DEMO` | `true` em desenvolvimento | Exibe as credenciais de demonstração na tela de login |
 | `NODE_ENV` | `production` | Define cookies `secure` e a Content-Security-Policy |
+
+### 5.1 Como o caminho do banco é resolvido
+
+O sistema **nunca** fica sem banco por causa de um caminho inválido. Na
+abertura, ele tenta os candidatos abaixo em ordem e usa o primeiro que abrir
+de verdade:
+
+1. `VINCULO_DB_PATH` (absoluto, ou relativo à raiz do projeto);
+2. `data/vinculo.db` (padrão do projeto — a máquina da instituição);
+3. `<diretório temporário>/vinculo/vinculo.db` (último recurso, efêmero).
+
+Se o caminho configurado falhar, o aviso no log informa a queda e a tela
+exibe o alerta de armazenamento efêmero. O endpoint `/api/health` mostra em
+`origem` qual candidato está em uso (`configurado`, `data` ou `temporario`).
 
 ---
 
@@ -189,7 +212,7 @@ avisa na tela.
 
 | Sintoma | Causa provável | O que fazer |
 |---|---|---|
-| `ENOENT: ... mkdir '/var/task/data'` | Ambiente somente leitura sem `VINCULO_DB_PATH` | Defina `VINCULO_DB_PATH` ou aceite o modo efêmero |
+| `ENOENT: ... mkdir '/var/task/data'` | `VINCULO_DB_PATH` relativo na Vercel (diretório somente leitura) | Apague a variável: o sistema cai para `/tmp` sozinho. Só use caminho absoluto com volume montado |
 | Tela branca no login | Schema não aplicado | Acesse `/api/health` e confira `acessivel` |
 | Ninguém consegue entrar | Banco sem usuários | Defina `VINCULO_ADMIN_EMAIL`/`VINCULO_ADMIN_SENHA` e recarregue o login |
 | Erro de permissão em ação | RBAC aplicado (novo) | Verifique o papel da pessoa em Configurações |

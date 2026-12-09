@@ -48,3 +48,9 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /blob-report/
+
+# links locais do CLI da Vercel e arquivos de ambiente
+# (a negacao do .env.example vem por ultimo: no .gitignore vale a ultima regra)
+.vercel
+.env*
+!.env.example
