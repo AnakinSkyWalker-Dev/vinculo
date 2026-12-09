@@ -123,6 +123,15 @@ ou storage da instituição (regra 3-2-1 do backup). Em Linux:
 
 ## 4. Implantação na Vercel (demonstração)
 
+O caminho recomendado é a **integração com o GitHub**: conecte o repositório
+em *Project Settings → Git* e a Vercel constrói cada `push` na branch
+`main`. O banco **nunca** é enviado — ele é criado no diretório temporário da
+primeira requisição.
+
+> Se for usar a CLI (`vercel --prod`), o `.vercelignore` do projeto impede que
+> a pasta `data/` (o banco local) e os arquivos de ambiente subam no pacote:
+> a CLI envia o conteúdo do disco, não o que está no Git.
+
 ```bash
 pnpm build          # a Vercel detecta o Next.js e usa `next build`
 ```
