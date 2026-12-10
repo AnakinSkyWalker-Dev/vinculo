@@ -274,6 +274,9 @@ Definido no relatório (seção 1.5.5), e mantido no código:
 | Novo indicador | `CHAVES_INDICADOR` e `ROTULO_INDICADOR` em `validacao/` |
 | Novo papel | `PAPEIS`, `MATRIZ` em `rbac.ts` + `src/lib/db/dados-demo.ts` |
 | Nova cor da marca | `globals.css` → bloco `@theme` |
+| Novo cartão de indicador | `CartaoKpi` em `src/components/comuns/cartao-kpi.tsx` (existe um só) |
+| Novo diálogo com formulário | `DialogoFormulario` em `src/components/ui/dialogo-formulario.tsx` (contrato §5.5) |
+| Menu de perfil / tema / saída | `src/components/layout/menu-usuario.tsx`, `preferencias-visuais.ts`, `sair-conta.ts` (contrato §5.8) |
 
 Ao adicionar uma tabela, inclua o `CREATE TABLE` em **ambos** os arquivos de
 esquema — `src/lib/db/schema.ts` (SQLite) e `src/lib/db/schema-postgres.ts`
