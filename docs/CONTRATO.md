@@ -71,6 +71,18 @@ De `@/components/ui/dialog`:
 - `Dialog`, `DialogTrigger`, `DialogContent` (prop `size`: `sm|md|lg|xl`),
   `DialogHeader`, `DialogBody`, `DialogFooter`, `DialogTitle`, `DialogDescription`.
 
+De `@/components/ui/dialogo-formulario`:
+- `DialogoFormulario` — dialogo com formulario pronto (estado, submissao, toast,
+  alerta de erro, rodape com Cancelar). Props: `trigger`, `titulo`,
+  `descricao`, `tamanho`, `acao`, `rotuloEnviar`, `mensagemSucesso`,
+  `aoConcluir(mensagem)`, `aoAbrir`, `children`. Os `children` podem ser uma
+  funcao que recebe `{ estado, pending, erro, erroDoCampo }`.
+- Handle imperativo (`DialogoFormularioHandle`): `abrir()` e `fechar()` — para
+  botoes fora do cabecalho do dialogo.
+
+De `@/components/ui/alerta`:
+- `AlertaErro` — props `erro`, `className`. Bloco de erro padronizado.
+
 De `@/components/ui/table`:
 - `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`,
   `TableCaption`, `TableEmpty` (props: `colSpan`, `title`, `description`, `action`).
@@ -140,6 +152,12 @@ const [estado, formAction, pending] = useActionState(salvarAlgo, {
 Erros por campo vêm em `estado.campos?.[nomeDoCampo]`.
 
 ### 5.5 Formulários
+- **Dialogo com formulário: use `DialogoFormulario`** (`@/components/ui/dialogo-formulario`).
+  Ele resolve a abertura, a submissão, o toast, o alerta de erro e o rodapé
+  (Cancelar + ação). Não reescreva esse conjunto em cada tela.
+- O `<form>` que fica entre `DialogContent` e `DialogFooter` **precisa** ser o
+  container flex (`flex min-h-0 flex-1 flex-col`). Sem isso, o `DialogBody`
+  não rola e o rodapé sai da área visível — o botão fica inalcançável.
 - Todo campo tem `<label htmlFor>` (use `Field`).
 - `name` igual à chave do schema.
 - Checkbox usa `value="on"` e o zod faz `z.coerce.boolean()` — **checkboxes
@@ -148,6 +166,7 @@ Erros por campo vêm em `estado.campos?.[nomeDoCampo]`.
   `name="X"` e `value="false"` + checkbox com `name="X"` `value="true"`, ou
   trate `undefined` como `false` explicitamente no action.
 - Botão de envio com `loading={pending}`.
+- Erros: use `AlertaErro` (`@/components/ui/alerta`) — mesmo visual em todas as telas.
 
 ### 5.6 Acessibilidade (WCAG 2.2) — obrigatório
 - `aria-label` em botões só com ícone.
@@ -160,9 +179,14 @@ Erros por campo vêm em `estado.campos?.[nomeDoCampo]`.
 
 ### 5.7 Responsividade
 - Sidebar fixa em `lg`, drawer no mobile (já implementado no shell).
-- Tabelas: horizontal scroll é aceitável (`Table` já envolve em `overflow-x-auto`).
+- Tabelas: horizontal scroll é aceitável (`Table` já envolve em `overflow-x-auto`);
+  a primeira coluna fica fixa (`sticky`) para as ações continuarem ao alcance.
 - Grade de KPIs: `grid gap-4 sm:grid-cols-2 xl:grid-cols-4`.
 - Formulários: `grid gap-4 sm:grid-cols-2`.
+- Diálogos: `max-h-[92dvh]`, corpo rolável, rodape sempre visível; no celular
+  os botões do rodapé empilham e ocupam a largura toda.
+- Respeite a safe area do aparelho (`env(safe-area-inset-*)`) no cabeçalho,
+  no rodapé do drawer e no rodapé dos diálogos.
 
 ### 5.8 Estado vazio
 Toda listagem usa `TableEmpty` ou `EmptyState` — nunca uma tabela vazia sem feedback.

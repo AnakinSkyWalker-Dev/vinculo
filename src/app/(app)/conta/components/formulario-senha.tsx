@@ -4,6 +4,7 @@ import * as React from "react";
 import { useActionState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { AlertaErro } from "@/components/ui/alerta";
 import { Field, Input } from "@/components/ui/input";
 import { trocarMinhaSenha } from "@/lib/acoes/conta";
 import type { ResultadoAcao } from "@/lib/validacao";
@@ -23,14 +24,7 @@ export function FormularioSenha() {
 
   return (
     <form action={formAction} className="space-y-4">
-      {estado && !estado.ok && estado.erro && (
-        <div
-          role="alert"
-          className="rounded-lg border border-danger/30 bg-danger-bg px-3 py-2.5 text-sm font-medium text-danger"
-        >
-          {estado.erro}
-        </div>
-      )}
+      <AlertaErro erro={estado.ok ? null : estado.erro} />
 
       <Field label="Senha atual" htmlFor="senha_atual" required>
         <Input

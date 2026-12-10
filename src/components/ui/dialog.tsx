@@ -42,8 +42,9 @@ export const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col",
+          "fixed left-1/2 top-1/2 z-50 flex max-h-[92dvh] w-[calc(100%-1rem)] -translate-x-1/2 -translate-y-1/2 flex-col",
           "overflow-hidden rounded-2xl border border-line bg-surface shadow-xl",
+          "overscroll-contain sm:w-[calc(100%-2rem)]",
           "data-[state=open]:animate-[rise_0.28s_cubic-bezier(0.22,1,0.36,1)]",
           sizes[size],
           className,
@@ -66,21 +67,35 @@ DialogContent.displayName = "DialogContent";
 export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("shrink-0 border-b border-line px-6 py-4 pr-14", className)}
+      className={cn("shrink-0 border-b border-line px-4 py-4 pr-12 sm:px-6 sm:pr-14", className)}
       {...props}
     />
   );
 }
 
 export function DialogBody({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("min-h-0 flex-1 overflow-y-auto px-6 py-5", className)} {...props} />;
+  return (
+    <div
+      className={cn("min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5", className)}
+      {...props}
+    />
+  );
 }
 
+/**
+ * Rodape do dialogo.
+ *
+ * No celular os botoes empilham e ocupam a largura toda, com a acao principal
+ * por ultimo (perto do polegar). A acao principal continua sendo a ultima do
+ * DOM para que a ordem visual e a ordem de leitura coincidam.
+ */
 export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        "shrink-0 flex flex-wrap items-center justify-end gap-3 border-t border-line bg-surface-muted/60 px-6 py-4",
+        "shrink-0 flex flex-col gap-2 border-t border-line bg-surface-muted/60 px-4 py-3",
+        "[&>button]:w-full sm:[&>button]:w-auto",
+        "sm:flex-row sm:items-center sm:justify-end sm:gap-3 sm:px-6 sm:py-4",
         className,
       )}
       {...props}

@@ -8,6 +8,7 @@ import { rotuloCanal, rotuloTipoComunicacao, SEQUENCIAS_COM, type ResultadoAcao 
 import type { Template } from "@/lib/consultas/comunicacao";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AlertaErro } from "@/components/ui/alerta";
 import {
   Dialog,
   DialogBody,
@@ -101,14 +102,7 @@ export function DialogoComunicacao({
 
         <form action={formAction} noValidate className="flex min-h-0 flex-1 flex-col">
           <DialogBody>
-            {erroGeral ? (
-              <p
-                role="alert"
-                className="mb-4 rounded-lg border border-danger/20 bg-danger-bg px-3.5 py-3 text-sm font-medium text-danger"
-              >
-                {erroGeral}
-              </p>
-            ) : null}
+            <AlertaErro erro={erroGeral} className="mb-4" />
 
             <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
               <div className="space-y-4">

@@ -4,48 +4,23 @@ import * as React from "react";
 import { toast } from "sonner";
 import { FilePlus, Trash, Wand } from "lucide-react";
 import { excluirTemplate, salvarTemplate } from "@/lib/acoes/comunicacao";
-import { rotuloCanal, SEQUENCIAS_COM, type ResultadoAcao } from "@/lib/validacao";
+import { rotuloCanal, SEQUENCIAS_COM } from "@/lib/validacao";
 import type { Template } from "@/lib/consultas/comunicacao";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  DialogoFormulario,
+  type DialogoFormularioHandle,
+} from "@/components/ui/dialogo-formulario";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { useComunicacao } from "./contexto-comunicacao";
 
-const ESTADO_INICIAL = { ok: false, erro: "" } as ResultadoAcao;
-
 export function SecaoModelos({ templates }: { templates: Template[] }) {
   const { aplicarModelo, setDialogAberto } = useComunicacao();
-  const [aberto, setAberto] = React.useState(false);
   const [pendente, iniciar] = React.useTransition();
-
-  const acaoSalvar = React.useCallback(
-    async (estadoAnterior: ResultadoAcao, formData: FormData): Promise<ResultadoAcao> => {
-      const resultado = await salvarTemplate(estadoAnterior, formData);
-      if (resultado.ok) {
-        toast.success(resultado.mensagem ?? "Modelo salvo.");
-        setAberto(false);
-      }
-      return resultado;
-    },
-    [],
-  );
-
-  const [estado, formAction, pending] = React.useActionState(acaoSalvar, ESTADO_INICIAL);
-
-  const erros = !estado.ok ? (estado.campos ?? {}) : {};
-  const erroGeral = !estado.ok ? estado.erro : "";
+  const dialogo = React.useRef<DialogoFormularioHandle>(null);
 
   async function excluir(modelo: Template) {
     const confirmado = window.confirm(
@@ -77,93 +52,72 @@ export function SecaoModelos({ templates }: { templates: Template[] }) {
           </CardDescription>
         </div>
 
-        <Dialog open={aberto} onOpenChange={setAberto}>
-          <DialogTrigger asChild>
+        <DialogoFormulario
+          ref={dialogo}
+          trigger={
             <Button size="sm" variant="secondary">
               <FilePlus />
               Novo modelo
             </Button>
-          </DialogTrigger>
-
-          <DialogContent size="md">
-            <DialogHeader>
-              <DialogTitle>Novo modelo</DialogTitle>
-              <DialogDescription>
-                Crie um texto reutilizável para avisos, lembretes e cobranças.
-              </DialogDescription>
-            </DialogHeader>
-
-            <form action={formAction} noValidate className="flex min-h-0 flex-1 flex-col">
-              <DialogBody className="space-y-4">
-                {erroGeral ? (
-                  <p
-                    role="alert"
-                    className="rounded-lg border border-danger/20 bg-danger-bg px-3.5 py-3 text-sm font-medium text-danger"
-                  >
-                    {erroGeral}
-                  </p>
-                ) : null}
-
-                <Field label="Título" htmlFor="modelo-titulo" error={erros.titulo} required>
-                  <Input
-                    id="modelo-titulo"
-                    name="titulo"
-                    maxLength={200}
-                    placeholder="Aviso de fechamento"
-                    required
-                    aria-invalid={erros.titulo ? true : undefined}
-                  />
-                </Field>
-
-                <Field label="Canal" htmlFor="modelo-canal" error={erros.canal}>
-                  <Select id="modelo-canal" name="canal" defaultValue="whatsapp">
-                    {SEQUENCIAS_COM.canal.map((canal) => (
-                      <option key={canal} value={canal}>
-                        {rotuloCanal[canal]}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-
-                <Field
-                  label="Conteúdo"
-                  htmlFor="modelo-conteudo"
-                  error={erros.conteudo}
-                  hint="Use {{nome}}, {{atendido}}, {{data}} e {{instituicao}} para personalizar."
+          }
+          titulo="Novo modelo"
+          descricao="Crie um texto reutilizável para avisos, lembretes e cobranças."
+          acao={salvarTemplate}
+          rotuloEnviar="Salvar modelo"
+          mensagemSucesso="Modelo salvo."
+        >
+          {({ erroDoCampo }) => (
+            <>
+              <Field label="Título" htmlFor="modelo-titulo" error={erroDoCampo("titulo")} required>
+                <Input
+                  id="modelo-titulo"
+                  name="titulo"
+                  maxLength={200}
+                  placeholder="Aviso de fechamento"
                   required
-                >
-                  <Textarea
-                    id="modelo-conteudo"
-                    name="conteudo"
-                    rows={6}
-                    maxLength={4000}
-                    placeholder="Olá, {{nome}}! Informamos que {{instituicao}} estará fechada em {{data}}."
-                    required
-                    aria-invalid={erros.conteudo ? true : undefined}
-                  />
-                </Field>
+                  aria-invalid={erroDoCampo("titulo") ? true : undefined}
+                />
+              </Field>
 
-                <Field label="Categoria" htmlFor="modelo-categoria" error={erros.categoria}>
-                  <Input
-                    id="modelo-categoria"
-                    name="categoria"
-                    maxLength={200}
-                    placeholder="Avisos, lembretes..."
-                  />
-                </Field>
-              </DialogBody>
+              <Field label="Canal" htmlFor="modelo-canal" error={erroDoCampo("canal")}>
+                <Select id="modelo-canal" name="canal" defaultValue="whatsapp">
+                  {SEQUENCIAS_COM.canal.map((canal) => (
+                    <option key={canal} value={canal}>
+                      {rotuloCanal[canal]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
 
-              <DialogFooter>
-                <Button type="button" variant="secondary" onClick={() => setAberto(false)}>
-                  Cancelar
-                </Button>
-                <Button type="submit" loading={pending}>
-                  Salvar modelo
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+              <Field
+                label="Conteúdo"
+                htmlFor="modelo-conteudo"
+                error={erroDoCampo("conteudo")}
+                hint="Use {{nome}}, {{atendido}}, {{data}} e {{instituicao}} para personalizar."
+                required
+              >
+                <Textarea
+                  id="modelo-conteudo"
+                  name="conteudo"
+                  rows={6}
+                  maxLength={4000}
+                  placeholder="Olá, {{nome}}! Informamos que {{instituicao}} estará fechada em {{data}}."
+                  required
+                  aria-invalid={erroDoCampo("conteudo") ? true : undefined}
+                />
+              </Field>
+
+              <Field label="Categoria" htmlFor="modelo-categoria" error={erroDoCampo("categoria")}>
+                <Input
+                  id="modelo-categoria"
+                  name="categoria"
+                  maxLength={200}
+                  placeholder="Avisos, lembretes..."
+                />
+              </Field>
+            </>
+          )}
+        </DialogoFormulario>
       </CardHeader>
 
       <CardContent>
@@ -173,7 +127,7 @@ export function SecaoModelos({ templates }: { templates: Template[] }) {
             title="Nenhum modelo cadastrado"
             description="Cadastre modelos para padronizar as mensagens enviadas às famílias e reduzir o tempo de trabalho da secretaria."
             action={
-              <Button type="button" variant="primary" onClick={() => setAberto(true)}>
+              <Button type="button" variant="primary" onClick={() => dialogo.current?.abrir()}>
                 <FilePlus />
                 Criar modelo
               </Button>

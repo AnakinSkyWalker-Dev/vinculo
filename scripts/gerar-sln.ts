@@ -12,7 +12,6 @@ const TIPO_SOLUTION_FOLDER = "{2150E333-8FDC-42A3-9474-1A3956D46DE8}";
 
 const PASTAS = ["src", "docs", "scripts", "public", "e2e"];
 const EXTENSOES = new Set([".ts", ".tsx", ".js", ".mjs", ".css", ".json", ".sql", ".md", ".webmanifest", ".png", ".svg"]);
-
 function listar(dir: string): string[] {
   const saida: string[] = [];
   for (const entrada of readdirSync(dir)) {
@@ -32,8 +31,7 @@ function guid(caminho: string, indice: number): string {
   return `{6F1A7C22-0B4E-4F31-9E55-${bloco}${indice.toString(16).toUpperCase().padStart(4, "0")}}`;
 }
 
-const RAIZES = ["src", "docs", "scripts", "public", "e2e"];
-const arquivos = RAIZES.flatMap((pasta) => listar(path.join(RAIZ, pasta)));
+const arquivos = PASTAS.flatMap((pasta) => listar(path.join(RAIZ, pasta)));
 
 const linhas: string[] = [];
 linhas.push("Microsoft Visual Studio Solution File, Format Version 12.00");
@@ -45,7 +43,7 @@ linhas.push("EndProject");
 
 let indice = 1;
 const guidPasta = new Map<string, string>();
-for (const pasta of RAIZES) {
+for (const pasta of PASTAS) {
   const g = guid(pasta, indice++);
   guidPasta.set(pasta, g);
   linhas.push(`Project("${TIPO_SOLUTION_FOLDER}") = "${pasta}", "${pasta}", "${g}"`);
@@ -91,12 +89,10 @@ linhas.push("\tGlobalSection(NestedProjects) = preSolution");
 for (const arquivo of arquivos) {
   const relativo = path.relative(RAIZ, arquivo).replace(/\\/g, "\\");
   const pasta = relativo.split("\\")[0];
-  const g = guid(relativo, indice + projetos.length + 100);
   const item = projetos.find((p) => p.caminho === relativo);
   if (item && guidPasta.has(pasta)) {
     linhas.push(`\t\t${item.guid} = ${guidPasta.get(pasta)}`);
   }
-  void g;
 }
 linhas.push("\tEndGlobalSection");
 linhas.push("\tGlobalSection(ExtensibilityGlobals) = postSolution");
