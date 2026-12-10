@@ -185,10 +185,37 @@ Erros por campo vêm em `estado.campos?.[nomeDoCampo]`.
 - Formulários: `grid gap-4 sm:grid-cols-2`.
 - Diálogos: `max-h-[92dvh]`, corpo rolável, rodape sempre visível; no celular
   os botões do rodapé empilham e ocupam a largura toda.
+- O rodapé do diálogo tem fundo **opaco** e sombra (`sombra-rodape`): com
+  transparência, o campo que fica logo acima dele aparece por baixo e parece
+  cortado.
 - Respeite a safe area do aparelho (`env(safe-area-inset-*)`) no cabeçalho,
   no rodapé do drawer e no rodapé dos diálogos.
+- **Nada pode esticar a página na horizontal.** A largura da página tem que ser
+  igual à da tela em 320, 360 e 390px. Três causadores conhecidos:
+  - `truncate` usa `white-space: nowrap` e vira a **largura mínima** do pai.
+    Prefira `line-clamp-1`/`line-clamp-2` (que quebra a linha) ou garanta
+    `min-w-0` no container.
+  - Item de grade com `min-width: auto` herda a largura mínima do conteúdo.
+    Cards dentro de grade precisam de `min-w-0`.
+  - Texto `sr-only` é `position: absolute`: dentro de uma tabela rolável ele
+    escapa do recorte e estica o documento. O wrapper da `Table` é
+    `relative` por isso.
 
-### 5.8 Estado vazio
+### 5.8 Shell (cabeçalho e navegação)
+- `MenuUsuario` (`@/components/layout/menu-usuario`) é o **único** menu de perfil
+  do sistema: no desktop ele fica no `TopBar`, no celular na `BarraMobile`
+  (`variante="compacto"`). O card é sempre ancorado pela direita e limitado por
+  `calc(100vw - 1.5rem)`, para nunca sair do visor.
+- No celular a `BarraMobile` é `sticky`: o perfil precisa continuar ao alcance
+  durante a rolagem.
+- Preferências visuais (tema e escala de texto) ficam em
+  `@/components/layout/preferencias-visuais`; a saída da conta, em
+  `@/components/layout/sair-conta`. Não reescreva essa lógica em outro
+  componente.
+- Iniciais de avatar: use `iniciais()` de `@/lib/utils` e o componente
+  `AvatarPessoa` de `@/components/comuns/badges` — não monte o avatar à mão.
+
+### 5.9 Estado vazio
 Toda listagem usa `TableEmpty` ou `EmptyState` — nunca uma tabela vazia sem feedback.
 
 ---
@@ -207,7 +234,7 @@ Toda listagem usa `TableEmpty` ou `EmptyState` — nunca uma tabela vazia sem fe
 
 ## 7. Rotulos PT-BR
 
-Todos os rótulos já existem em `@/lib/validacao` (e nos mapas de `@/lib/rotulos`).
+Todos os rótulos já existem em `@/lib/validacao` (fonte única).
 **Não duplique**: importe
 `rotuloSexo`, `rotuloCondicao`, `rotuloSituacao`, `rotuloTipoAtendimento`,
 `rotuloStatusAtendimento`, `rotuloTipoDoacao`, `rotuloDoadorTipo`,
@@ -215,8 +242,16 @@ Todos os rótulos já existem em `@/lib/validacao` (e nos mapas de `@/lib/rotulo
 `rotuloFormaPagamento`, `rotuloTipoEvento`, `rotuloTipoComunicacao`,
 `rotuloCanal`, `rotuloStatusComunicacao`, `rotuloStatusDestinatario`.
 
+Para exibir com segurança (inclusive quando a chave nao existe no mapa), use as
+funcoes `rotulo*Exibido` de `@/components/comuns/rotulos`.
+
 Formatadores em `@/lib/utils`: `formatarMoeda`, `formatarNumero`, `formatarData`,
-`formatarDataHora`, `iniciais`, `calcularIdade`, `linkWhatsApp`, `aplicarVariaveis`.
+`formatarDataHora`, `iniciais`, `calcularIdade`, `linkWhatsApp`, `aplicarVariaveis`,
+`nomeDoMes`, `pad2`.
+
+Cartões de indicador: use `CartaoKpi` de `@/components/comuns/cartao-kpi`
+(existe um só cartão no sistema, com as variantes `variacao`, `tamanho` e
+`children`).
 
 ---
 
