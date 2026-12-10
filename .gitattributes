@@ -1,0 +1,9 @@
+# Documentos binarios: guardar byte a byte, sem conversao de fim de linha.
+*.rtf binary
+*.docx binary
+*.doc binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+*.zip binary

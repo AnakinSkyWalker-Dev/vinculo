@@ -11,7 +11,8 @@ realizado com a instituição.
 
 **Relatório do projeto.** O relatório de execução do PIESC 2026 — diagnóstico,
 plano de ação, resultados do piloto e evidências — está em
-[`docs/Relatorio-PIESC-2026-Vinculo.docx`](docs/Relatorio-PIESC-2026-Vinculo.docx).
+[`docs/Relatório do PIESC 2026 - Vinculo.docx.rtf`](docs/Relatório%20do%20PIESC%202026%20-%20Vinculo.docx.rtf),
+preenchido sobre o template institucional do PIESC.
 
 ---
 
