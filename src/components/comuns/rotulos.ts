@@ -8,12 +8,12 @@ import {
 } from "@/lib/validacao";
 
 /**
- * Camada de ortografia aplicada aos rotulos compartilhados do sistema.
+ * Rotulos exibidos na interface.
  *
  * Os mapas de `@/lib/validacao` sao a fonte unica dos rotulos (contrato,
- * secao 7) e nao podem ser duplicados aqui. Eles, porem, nao possuem
- * acentuacao — requisito do contrato (secao 8). Esta funcao ajusta apenas a
- * grafia das palavras, sem recriar as listas de opcoes.
+ * secao 7) e ja vem com a acentuacao correta do PT-BR. Aqui ficam apenas as
+ * funcoes de leitura, que nunca repetem a lista de opcoes: quando a chave nao
+ * existe no mapa, o valor bruto e devolvido.
  */
 const CORRECOES: Record<string, string> = {
   deficiencia: "deficiência",

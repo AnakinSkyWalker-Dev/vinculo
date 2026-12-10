@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PAPEIS } from "../rbac";
 import { CHAVES_INDICADOR, SEQUENCIAS, SEQUENCIAS_COM, SEQUENCIAS_FIN } from "./sequencias";
 
 /* -------------------------------------------------------------------------- */
@@ -179,7 +180,7 @@ export const schemaAvaliacao = z.object({
 export const schemaUsuario = z.object({
   nome: textoObrigatorio,
   email: z.string().trim().email("E-mail inválido"),
-  papel: z.enum(["direcao", "secretaria", "pedagogico", "saude", "familia", "doador"]),
+  papel: z.enum(PAPEIS),
   telefone: telefoneBR,
   senha: z.string().min(6, "A senha deve ter ao menos 6 caracteres").max(200),
   ativo: z.coerce.boolean().default(true),

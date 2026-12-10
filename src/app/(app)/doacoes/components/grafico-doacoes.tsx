@@ -1,7 +1,8 @@
 "use client";
 
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
-import { formatarMoeda, formatarNumero } from "@/lib/utils";
+import { formatarMoeda } from "@/lib/utils";
+import { ListaPontos } from "@/components/comuns/graficos";
 
 const CORES = [
   "var(--color-brand-600)",
@@ -42,19 +43,7 @@ export function GraficoDoacoes({ dados }: { dados: PontoDoacao[] }) {
         </ResponsiveContainer>
       </div>
 
-      <ul className="mt-4 space-y-2 border-t border-line pt-4">
-        {dados.map((ponto) => (
-          <li key={ponto.rotulo} className="flex items-center justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate text-fg-muted">
-              {ponto.rotulo}
-              <span className="ml-1 text-xs text-fg-subtle">
-                ({formatarNumero(ponto.quantidade)})
-              </span>
-            </span>
-            <span className="shrink-0 font-semibold text-fg tabular">{formatarMoeda(ponto.valor)}</span>
-          </li>
-        ))}
-      </ul>
+      <ListaPontos pontos={dados} />
     </div>
   );
 }

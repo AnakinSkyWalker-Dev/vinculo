@@ -1,26 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { cn } from "@/lib/utils";
+import { cn, nomeDoMes, pad2 } from "@/lib/utils";
 import { rotuloTipoAtendimento, rotuloTipoEvento } from "@/lib/validacao";
 import type { ItemAgenda } from "./tipos";
 
 const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
-const MESES = [
-  "janeiro",
-  "fevereiro",
-  "março",
-  "abril",
-  "maio",
-  "junho",
-  "julho",
-  "agosto",
-  "setembro",
-  "outubro",
-  "novembro",
-  "dezembro",
-];
 
 /** Cores dos chips por tipo de evento (nunca são o único indicador: há rótulo em texto). */
 const ESTILO_CHIP: Record<string, string> = {
@@ -56,12 +42,9 @@ function rotuloDoItem(item: ItemAgenda): string {
   return rotuloTipoEvento[item.tipo] ?? item.tipo;
 }
 
-function pad(valor: number): string {
-  return String(valor).padStart(2, "0");
-}
 
 function paraIso(data: Date): string {
-  return `${data.getFullYear()}-${pad(data.getMonth() + 1)}-${pad(data.getDate())}`;
+  return `${data.getFullYear()}-${pad2(data.getMonth() + 1)}-${pad2(data.getDate())}`;
 }
 
 function deIso(iso: string): Date {
@@ -85,7 +68,7 @@ function hojeIso(): string {
 
 /** Grade de 6 semanas (42 dias) cobrindo o mês e as bordas dos meses vizinhos. */
 function gradeDoMes(ano: number, mes: number): string[] {
-  const primeiro = `${ano}-${pad(mes)}-01`;
+  const primeiro = `${ano}-${pad2(mes)}-01`;
   const inicio = somarDias(primeiro, -diaDaSemana(primeiro));
   return Array.from({ length: 42 }, (_, indice) => somarDias(inicio, indice));
 }
@@ -99,7 +82,7 @@ export function CalendarioMes({
   mes: number;
   itens: ItemAgenda[];
 }) {
-  const chaveMes = `${ano}-${pad(mes)}`;
+  const chaveMes = `${ano}-${pad2(mes)}`;
   const [foco, setFoco] = React.useState<string>(() =>
     hojeIso().startsWith(chaveMes) ? hojeIso() : `${chaveMes}-01`,
   );
@@ -187,7 +170,7 @@ export function CalendarioMes({
               <header className="flex items-center justify-between gap-2 border-b border-line bg-surface-muted/60 px-3 py-2">
                 <h3 className="text-sm font-bold text-fg">
                   {DIAS_SEMANA[diaDaSemana(data)]}, {Number(data.slice(-2))} de{" "}
-                  {MESES[mes - 1]}
+                  {nomeDoMes(mes)}
                 </h3>
                 {data === hoje && (
                   <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white">

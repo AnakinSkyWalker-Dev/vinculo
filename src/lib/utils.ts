@@ -88,3 +88,29 @@ export function calcularIdade(dataNascimento: string | null | undefined): number
   if (mesAtual < mes || (mesAtual === mes && hoje.getDate() < dia)) idade -= 1;
   return idade >= 0 && idade < 130 ? idade : null;
 }
+
+/** Nomes dos meses em portugues — unica lista do sistema. */
+export const NOMES_MESES = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+];
+
+/** Nome do mes em minusculas (1 a 12). */
+export function nomeDoMes(mes: number): string {
+  return (NOMES_MESES[mes - 1] ?? "").toLowerCase();
+}
+
+/** Numero com dois digitos, como nas datas AAAA-MM-DD. */
+export function pad2(valor: number): string {
+  return String(valor).padStart(2, "0");
+}

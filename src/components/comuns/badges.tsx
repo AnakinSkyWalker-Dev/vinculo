@@ -23,11 +23,16 @@ export function BadgeTipoAtendimento({ tipo }: { tipo: string }) {
   return <Badge variante="info">{rotuloTipoAtendimentoExibido(tipo)}</Badge>;
 }
 
+/** Cor do status de atendimento — regra unica do sistema. */
+export function varianteStatusAtendimento(status: string | null): VarianteBadge {
+  if (status === "realizado") return "sucesso";
+  if (status === "cancelado" || status === "faltou") return "perigo";
+  return "neutro";
+}
+
 /** Status do atendimento: realizado (sucesso), agendado (neutro), cancelado/faltou (perigo). */
 export function BadgeStatusAtendimento({ status }: { status: string }) {
-  const variante: VarianteBadge =
-    status === "realizado" ? "sucesso" : status === "cancelado" || status === "faltou" ? "perigo" : "neutro";
-  return <Badge variante={variante}>{rotuloStatusAtendimentoExibido(status)}</Badge>;
+  return <Badge variante={varianteStatusAtendimento(status)}>{rotuloStatusAtendimentoExibido(status)}</Badge>;
 }
 
 export function BadgeEntidade({ tipo }: { tipo: string }) {
@@ -54,14 +59,28 @@ export function corAvatar(nome: string): string {
   return PALETA_AVATAR[soma % PALETA_AVATAR.length];
 }
 
-/** Avatar com iniciais (texto, nunca cor isolada como unico indicador). */
-export function AvatarPessoa({ nome, className }: { nome: string; className?: string }) {
+/**
+ * Avatar com iniciais (texto, nunca cor isolada como unico indicador).
+ *
+ * A variante "marca" usa o gradiente da identidade visual — e a usada pelo
+ * shell da aplicacao (menu do usuario e rodape da navegacao). A variante
+ * "cor" deriva uma cor estavel do nome, para diferenciar pessoas na lista.
+ */
+export function AvatarPessoa({
+  nome,
+  className,
+  variante = "cor",
+}: {
+  nome: string;
+  className?: string;
+  variante?: "cor" | "marca";
+}) {
   return (
     <span
       aria-hidden
       className={cn(
         "inline-flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white",
-        corAvatar(nome),
+        variante === "marca" ? "brand-gradient" : corAvatar(nome),
         className,
       )}
     >

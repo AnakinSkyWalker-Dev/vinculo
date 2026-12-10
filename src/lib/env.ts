@@ -71,14 +71,6 @@ export const ADMIN_INICIAL_SENHA_HASH = process.env.VINCULO_ADMIN_SENHA_HASH?.tr
 export const SEGREDO_SESSAO = process.env.VINCULO_SESSION_SECRET?.trim() ?? "";
 
 /**
- * Senha dos usuarios de demonstracao criados pelo script `pnpm db:seed`.
- *
- * Em desenvolvimento vale `vinculo@2026`; em producao precisa vir do
- * ambiente (`VINCULO_SENHA_SEED`).
- */
-export const SENHA_SEED = process.env.VINCULO_SENHA_SEED?.trim() ?? "";
-
-/**
  * Exibe as credenciais de demonstracao na tela de login.
  *
  * Em producao ficam ocultas por padrao (a tela fica publica na internet);

@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { eventosDoMes, listarEventos } from "@/lib/consultas/comunicacao";
 import { listarAtendidos, listarAtendimentos } from "@/lib/consultas/pessoas";
 import { rotuloTipoAtendimento, rotuloTipoEvento, SEQUENCIAS_COM } from "@/lib/validacao";
+import { NOMES_MESES, pad2 } from "@/lib/utils";
 import { CalendarioMes } from "./components/calendario-mes";
 import { DialogoNovoEvento } from "./components/dialogo-evento";
 import { FiltroTipo } from "./components/filtro-tipo";
@@ -16,24 +17,6 @@ import type { ItemAgenda } from "./components/tipos";
 
 export const metadata = { title: "Agenda" };
 
-const NOMES_MESES = [
-  "Janeiro",
-  "Fevereiro",
-  "Março",
-  "Abril",
-  "Maio",
-  "Junho",
-  "Julho",
-  "Agosto",
-  "Setembro",
-  "Outubro",
-  "Novembro",
-  "Dezembro",
-];
-
-function pad(valor: number): string {
-  return String(valor).padStart(2, "0");
-}
 
 function lerNumero(valor: string | string[] | undefined): number | null {
   const numero = Number(Array.isArray(valor) ? valor[0] : valor);
@@ -61,8 +44,8 @@ export default async function PaginaAgenda({
   const tipoBruto = Array.isArray(parametros.tipo) ? parametros.tipo[0] : parametros.tipo;
   const tipo = tipoBruto && tipoBruto in rotuloTipoEvento ? tipoBruto : "todos";
 
-  const primeiroDia = `${ano}-${pad(mes)}-01`;
-  const ultimoDia = `${ano}-${pad(mes)}-${pad(new Date(ano, mes, 0).getDate())}`;
+  const primeiroDia = `${ano}-${pad2(mes)}-01`;
+  const ultimoDia = `${ano}-${pad2(mes)}-${pad2(new Date(ano, mes, 0).getDate())}`;
 
   const eventos =
     tipo === "todos"
@@ -106,8 +89,8 @@ export default async function PaginaAgenda({
 
   const mesAnterior = mes === 1 ? { ano: ano - 1, mes: 12 } : { ano, mes: mes - 1 };
   const proximoMes = mes === 12 ? { ano: ano + 1, mes: 1 } : { ano, mes: mes + 1 };
-  const hojeIso = `${hoje.getFullYear()}-${pad(hoje.getMonth() + 1)}-${pad(hoje.getDate())}`;
-  const dataPadrao = hojeIso.startsWith(`${ano}-${pad(mes)}`) ? hojeIso : primeiroDia;
+  const hojeIso = `${hoje.getFullYear()}-${pad2(hoje.getMonth() + 1)}-${pad2(hoje.getDate())}`;
+  const dataPadrao = hojeIso.startsWith(`${ano}-${pad2(mes)}`) ? hojeIso : primeiroDia;
 
   const atendidos = podeEditarAgenda
     ? (await listarAtendidos({ limit: 300 })).map((atendido) => ({

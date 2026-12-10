@@ -15,7 +15,14 @@ import { FormularioUsuario } from "./components/formulario-usuario";
 import { BotaoBackup } from "./components/botao-backup";
 import { AcoesUsuario } from "./components/acoes-usuario";
 import { exigirUsuario } from "@/lib/auth";
-import { ehPapel, PAPEL_DESCRICAO, PAPEL_ROTULO, permissoesDoPapel, type Papel } from "@/lib/rbac";
+import {
+  ehPapel,
+  PAPEIS,
+  PAPEL_DESCRICAO,
+  PAPEL_ROTULO,
+  permissoesDoPapel,
+  type Papel,
+} from "@/lib/rbac";
 import { query, queryOne } from "@/lib/db/client";
 import { formatarDataHora } from "@/lib/utils";
 
@@ -105,7 +112,7 @@ export default async function PaginaConfiguracoes() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(["direcao", "secretaria", "pedagogico", "saude", "familia", "doador"] as Papel[]).map(
+              {PAPEIS.map(
                 (papel) => (
                   <TableRow key={papel}>
                     <TableCell>

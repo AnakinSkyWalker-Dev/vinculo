@@ -15,7 +15,7 @@ import {
 import { CabecalhoPagina } from "@/components/comuns/cabecalho-pagina";
 import { AcessoNegado } from "@/components/comuns/acesso-negado";
 import { usuarioComPermissao } from "@/lib/auth";
-import { CartaoResumo } from "@/components/comuns/cartao-resumo";
+import { CartaoKpi } from "@/components/comuns/cartao-kpi";
 import {
   contarAtendidos,
   contarAtendidosAtivos,
@@ -76,28 +76,28 @@ export default async function PaginaAtendidos({
 
       {/* Indicadores de qualidade do cadastro */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <CartaoResumo
+        <CartaoKpi
           rotulo="Total de atendidos"
           valor={totalAtendidos}
           detalhe="Cadastros existentes na base"
           icone={Users}
           tom="marca"
         />
-        <CartaoResumo
+        <CartaoKpi
           rotulo="Ativos"
           valor={ativos}
           detalhe={`${totalAtendidos - ativos} cadastro(s) inativo(s) ou em egresso`}
           icone={UserCheck}
           tom="teal"
         />
-        <CartaoResumo
+        <CartaoKpi
           rotulo="Registros incompletos"
           valor={totalAtendidos === 0 ? "—" : `${100 - percentualCompleto}%`}
           detalhe={`${percentualCompleto}% dos cadastros com os campos essenciais preenchidos`}
           icone={ClipboardList}
           tom="ambar"
         />
-        <CartaoResumo
+        <CartaoKpi
           rotulo="Possíveis duplicidades"
           valor={duplicidades}
           detalhe="Registros com nome e nascimento coincidentes"

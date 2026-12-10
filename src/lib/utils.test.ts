@@ -8,7 +8,9 @@ import {
   gerarCodigo,
   iniciais,
   linkWhatsApp,
+  nomeDoMes,
   normalizar,
+  pad2,
 } from "@/lib/utils";
 
 describe("formatadores", () => {
@@ -53,6 +55,25 @@ describe("iniciais", () => {
 describe("normalizar", () => {
   it("remove acentos e caixa", () => {
     expect(normalizar("José Ávila")).toBe("jose avila");
+  });
+});
+
+describe("datas", () => {
+  it("nomeia os meses", () => {
+    expect(nomeDoMes(1)).toBe("janeiro");
+    expect(nomeDoMes(3)).toBe("março");
+    expect(nomeDoMes(12)).toBe("dezembro");
+  });
+
+  it("devolve vazio para mes invalido", () => {
+    expect(nomeDoMes(0)).toBe("");
+    expect(nomeDoMes(13)).toBe("");
+  });
+
+  it("completa numeros com zero a esquerda", () => {
+    expect(pad2(1)).toBe("01");
+    expect(pad2(12)).toBe("12");
+    expect(pad2(31)).toBe("31");
   });
 });
 

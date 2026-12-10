@@ -22,18 +22,13 @@ import {
 } from "@/components/ui/table";
 import { AcoesItemEstoque } from "./components/acoes-item-estoque";
 import { CartaoKpi } from "@/components/comuns/cartao-kpi";
+import { CabecalhoPagina } from "@/components/comuns/cabecalho-pagina";
 import { DialogoItemEstoque } from "./components/dialogo-item-estoque";
 import { DialogoMovimentoEstoque } from "./components/dialogo-movimento-estoque";
+import { today } from "@/lib/db/client";
 
 export const metadata: Metadata = { title: "Estoque" };
 
-/** Data local no formato AAAA-MM-DD (evita deslocamento de fuso do UTC). */
-function hojeLocal(): string {
-  const agora = new Date();
-  const mes = String(agora.getMonth() + 1).padStart(2, "0");
-  const dia = String(agora.getDate()).padStart(2, "0");
-  return `${agora.getFullYear()}-${mes}-${dia}`;
-}
 
 export default async function PaginaEstoque() {
   const usuario = await usuarioComPermissao("estoque:ver");
@@ -56,21 +51,16 @@ export default async function PaginaEstoque() {
 
   return (
     <>
-      <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-balance text-2xl font-extrabold tracking-tight text-fg lg:text-[28px]">
-            Estoque
-          </h1>
-          <p className="mt-1.5 max-w-3xl text-pretty text-sm leading-relaxed text-fg-muted">
-            Catálogo de materiais da instituição com saldo por item, alerta de estoque
-            mínimo e rastreabilidade de entradas e saídas.
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <DialogoMovimentoEstoque itens={itensParaMovimento} dataPadrao={hojeLocal()} />
-          <DialogoItemEstoque />
-        </div>
-      </header>
+      <CabecalhoPagina
+        titulo="Estoque"
+        descricao="Catálogo de materiais da instituição com saldo por item, alerta de estoque mínimo e rastreabilidade de entradas e saídas."
+        acoes={
+          <>
+            <DialogoMovimentoEstoque itens={itensParaMovimento} dataPadrao={today()} />
+            <DialogoItemEstoque />
+          </>
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <CartaoKpi

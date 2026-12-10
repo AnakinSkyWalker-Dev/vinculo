@@ -11,15 +11,7 @@ import {
   erroDeValidacao,
   type ResultadoAcao,
 } from "@/lib/validacao";
-
-function dados(formData: FormData): Record<string, unknown> {
-  const saida: Record<string, unknown> = {};
-  for (const [chave, valor] of formData.entries()) {
-    if (chave.startsWith("_")) continue;
-    saida[chave] = valor;
-  }
-  return saida;
-}
+import { dadosDoFormulario } from "@/lib/formularios";
 
 /* -------------------------------------------------------------------------- */
 /* Doações                                                                     */
@@ -32,7 +24,7 @@ export async function salvarDoacao(
   const permissao = await verificarPermissao("doacoes:editar");
   if (!permissao.ok) return permissao;
   const usuario = permissao.usuario;
-  const validado = schemaDoacao.safeParse(dados(formData));
+  const validado = schemaDoacao.safeParse(dadosDoFormulario(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
@@ -109,7 +101,7 @@ export async function salvarDespesa(
   const permissao = await verificarPermissao("despesas:editar");
   if (!permissao.ok) return permissao;
   const usuario = permissao.usuario;
-  const validado = schemaDespesa.safeParse(dados(formData));
+  const validado = schemaDespesa.safeParse(dadosDoFormulario(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
@@ -180,7 +172,7 @@ export async function salvarItemEstoque(
   const permissao = await verificarPermissao("estoque:editar");
   if (!permissao.ok) return permissao;
   const usuario = permissao.usuario;
-  const validado = schemaItemEstoque.safeParse(dados(formData));
+  const validado = schemaItemEstoque.safeParse(dadosDoFormulario(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
@@ -206,7 +198,7 @@ export async function registrarMovimentoEstoque(
   const permissao = await verificarPermissao("estoque:editar");
   if (!permissao.ok) return permissao;
   const usuario = permissao.usuario;
-  const validado = schemaMovimentoEstoque.safeParse(dados(formData));
+  const validado = schemaMovimentoEstoque.safeParse(dadosDoFormulario(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;

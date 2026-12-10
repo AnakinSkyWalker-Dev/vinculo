@@ -5,7 +5,7 @@ import { salvarDespesa } from "@/lib/acoes/financeiro";
 import { Button } from "@/components/ui/button";
 import { DialogoFormulario } from "@/components/ui/dialogo-formulario";
 import { Field, Input, Select } from "@/components/ui/input";
-import { ROTULO_CATEGORIA, ROTULO_FORMA_PAGAMENTO, ROTULO_STATUS_DESPESA } from "@/lib/rotulos";
+import { rotuloCategoriaDespesa, rotuloFormaPagamento, rotuloStatusDespesa } from "@/lib/validacao";
 
 /** Dialogo de registro de despesa com validacao campo a campo. */
 export function DialogoDespesa({ dataPadrao }: { dataPadrao: string }) {
@@ -62,7 +62,7 @@ export function DialogoDespesa({ dataPadrao }: { dataPadrao: string }) {
               aria-invalid={erroDoCampo("categoria") ? true : undefined}
               aria-describedby={erroDoCampo("categoria") ? "despesa-categoria-erro" : undefined}
             >
-              {Object.entries(ROTULO_CATEGORIA).map(([valor, rotulo]) => (
+              {Object.entries(rotuloCategoriaDespesa).map(([valor, rotulo]) => (
                 <option key={valor} value={valor}>
                   {rotulo}
                 </option>
@@ -109,7 +109,7 @@ export function DialogoDespesa({ dataPadrao }: { dataPadrao: string }) {
               aria-invalid={erroDoCampo("forma_pagamento") ? true : undefined}
             >
               <option value="">Não informada</option>
-              {Object.entries(ROTULO_FORMA_PAGAMENTO).map(([valor, rotulo]) => (
+              {Object.entries(rotuloFormaPagamento).map(([valor, rotulo]) => (
                 <option key={valor} value={valor}>
                   {rotulo}
                 </option>
@@ -139,7 +139,7 @@ export function DialogoDespesa({ dataPadrao }: { dataPadrao: string }) {
 
           <Field label="Status" htmlFor="despesa-status" error={erroDoCampo("status")}>
             <Select id="despesa-status" name="status" defaultValue="registrada">
-              {Object.entries(ROTULO_STATUS_DESPESA).map(([valor, rotulo]) => (
+              {Object.entries(rotuloStatusDespesa).map(([valor, rotulo]) => (
                 <option key={valor} value={valor}>
                   {rotulo}
                 </option>

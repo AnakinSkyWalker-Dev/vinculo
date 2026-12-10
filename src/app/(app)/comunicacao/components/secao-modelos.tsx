@@ -142,7 +142,7 @@ export function SecaoModelos({ templates }: { templates: Template[] }) {
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h3 className="truncate text-sm font-bold text-fg">{modelo.titulo}</h3>
+                    <h3 className="line-clamp-1 text-sm font-bold text-fg">{modelo.titulo}</h3>
                     <Badge variante="marca">{rotuloCanal[modelo.canal] ?? modelo.canal}</Badge>
                   </div>
                   {modelo.categoria ? (

@@ -16,10 +16,12 @@ import {
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { varianteStatusAtendimento } from "@/components/comuns/badges";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CabecalhoPagina } from "@/components/comuns/cabecalho-pagina";
-import { CartaoKpi, AcaoRapida } from "@/components/comuns/kpi";
+import { CartaoKpi } from "@/components/comuns/cartao-kpi";
+import { AcaoRapida } from "@/components/comuns/acao-rapida";
 import {
   GraficoAtendimentos,
   GraficoFinanceiro,
@@ -131,6 +133,7 @@ export default async function PaginaPainel() {
           detalhe={`${totalAtendidos} cadastrados no total`}
           icone={Users}
           tom="marca"
+          tamanho="lg"
         />
         <CartaoKpi
           rotulo="Completude dos registros"
@@ -138,6 +141,7 @@ export default async function PaginaPainel() {
           detalhe="Cadastros com todos os campos essenciais"
           icone={ClipboardList}
           tom="teal"
+          tamanho="lg"
           variacao={
             completude && completude.base !== null
               ? { valor: completos - completude.base, positivo: completos >= completude.base }
@@ -150,6 +154,7 @@ export default async function PaginaPainel() {
           detalhe={`Entradas ${formatarMoeda(saldo.entradas)} · Saídas ${formatarMoeda(saldo.saidas)}`}
           icone={Wallet}
           tom={saldo.saldo >= 0 ? "teal" : "perigo"}
+          tamanho="lg"
         />
         <CartaoKpi
           rotulo="Avisos enviados"
@@ -157,6 +162,7 @@ export default async function PaginaPainel() {
           detalhe="Comunicações enviadas às famílias"
           icone={MessageSquare}
           tom="ambar"
+          tamanho="lg"
         />
       </div>
 
@@ -193,7 +199,7 @@ export default async function PaginaPainel() {
                   <p className="text-sm font-bold text-fg">
                     {alertas.length} item(ns) de estoque abaixo do mínimo
                   </p>
-                  <p className="mt-1 truncate text-xs leading-relaxed text-fg-muted">
+                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-fg-muted">
                     {alertas
                       .slice(0, 3)
                       .map((i) => i.nome)
@@ -295,15 +301,7 @@ export default async function PaginaPainel() {
                     {/* No celular o selo fica em uma linha propria. */}
                     <span className="shrink-0 sm:ml-auto">
                       {item.status ? (
-                        <Badge
-                          variante={
-                            item.status === "realizado"
-                              ? "sucesso"
-                              : item.status === "faltou" || item.status === "cancelado"
-                                ? "perigo"
-                                : "neutro"
-                          }
-                        >
+                        <Badge variante={varianteStatusAtendimento(item.status)}>
                           {rotuloStatusAtendimento[item.status] ?? item.status}
                         </Badge>
                       ) : (

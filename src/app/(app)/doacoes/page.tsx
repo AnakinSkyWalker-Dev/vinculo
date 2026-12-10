@@ -18,15 +18,18 @@ import {
 } from "@/components/ui/table";
 import { AcoesDoacao } from "./components/acoes-doacao";
 import { CartaoKpi } from "@/components/comuns/cartao-kpi";
+import { CabecalhoPagina } from "@/components/comuns/cabecalho-pagina";
 import { DialogoDoacao } from "./components/dialogo-doacao";
 import { FiltrosDoacoes } from "./components/filtros-doacoes";
 import { GraficoDoacoes } from "./components/grafico-doacoes";
+import { today } from "@/lib/db/client";
+import { primeiroValor } from "@/lib/formularios";
 import {
-  ROTULO_DOADOR_TIPO,
-  ROTULO_FORMA_PAGAMENTO,
-  ROTULO_STATUS_DOACAO,
-  ROTULO_TIPO_DOACAO,
-} from "@/lib/rotulos";
+  rotuloDoadorTipo,
+  rotuloFormaPagamento,
+  rotuloStatusDoacao,
+  rotuloTipoDoacao,
+} from "@/lib/validacao";
 
 export const metadata: Metadata = { title: "Doações" };
 
@@ -46,18 +49,7 @@ const VARIANTE_TIPO: Record<string, VarianteBadge> = {
   servico: "ambar",
 };
 
-function primeiro(valor: string | string[] | undefined): string {
-  if (Array.isArray(valor)) return valor[0] ?? "";
-  return valor ?? "";
-}
 
-/** Data local no formato AAAA-MM-DD (evita deslocamento de fuso do UTC). */
-function hojeLocal(): string {
-  const agora = new Date();
-  const mes = String(agora.getMonth() + 1).padStart(2, "0");
-  const dia = String(agora.getDate()).padStart(2, "0");
-  return `${agora.getFullYear()}-${mes}-${dia}`;
-}
 
 export default async function PaginaDoacoes({
   searchParams,
@@ -73,11 +65,11 @@ export default async function PaginaDoacoes({
 
   const sp = await searchParams;
 
-  const q = primeiro(sp.q).trim();
-  const tipo = primeiro(sp.tipo) || "todos";
-  const status = primeiro(sp.status) || "todos";
-  const dataInicio = primeiro(sp.dataInicio);
-  const dataFim = primeiro(sp.dataFim);
+  const q = primeiroValor(sp.q).trim();
+  const tipo = primeiroValor(sp.tipo) || "todos";
+  const status = primeiroValor(sp.status) || "todos";
+  const dataInicio = primeiroValor(sp.dataInicio);
+  const dataFim = primeiroValor(sp.dataFim);
   const inicio = dataInicio || DATA_MIN;
   const fim = dataFim || DATA_MAX;
   const periodoAtivo = Boolean(dataInicio || dataFim);
@@ -87,28 +79,18 @@ export default async function PaginaDoacoes({
   const porTipo = await doacoesPorTipo(inicio, fim);
 
   const dadosGrafico = porTipo.map((item) => ({
-    rotulo: ROTULO_TIPO_DOACAO[item.tipo] ?? item.tipo,
+    rotulo: rotuloTipoDoacao[item.tipo] ?? item.tipo,
     valor: item.total,
     quantidade: item.quantidade,
   }));
 
   return (
     <>
-      <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-balance text-2xl font-extrabold tracking-tight text-fg lg:text-[28px]">
-            Doações
-          </h1>
-          <p className="mt-1.5 max-w-3xl text-pretty text-sm leading-relaxed text-fg-muted">
-            Registro das entradas de recursos recebidas pela instituição, com confirmação e
-            anulação auditadas. A contabilidade financeira oficial permanece a cargo da
-            administração da APAE de Manoel Ribas.
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <DialogoDoacao dataPadrao={hojeLocal()} />
-        </div>
-      </header>
+      <CabecalhoPagina
+        titulo="Doações"
+        descricao="Registro das entradas de recursos recebidas pela instituição, com confirmação e anulação auditadas. A contabilidade financeira oficial permanece a cargo da administração da APAE de Manoel Ribas."
+        acoes={<DialogoDoacao dataPadrao={today()} />}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <CartaoKpi
@@ -194,17 +176,17 @@ export default async function PaginaDoacoes({
                       <TableCell>
                         <p className="font-semibold text-fg">{doacao.doador_nome}</p>
                         <p className="text-xs text-fg-subtle">
-                          {ROTULO_DOADOR_TIPO[doacao.doador_tipo] ?? doacao.doador_tipo}
+                          {rotuloDoadorTipo[doacao.doador_tipo] ?? doacao.doador_tipo}
                         </p>
                       </TableCell>
                       <TableCell>
                         <Badge variante={VARIANTE_TIPO[doacao.tipo] ?? "neutro"}>
-                          {ROTULO_TIPO_DOACAO[doacao.tipo] ?? doacao.tipo}
+                          {rotuloTipoDoacao[doacao.tipo] ?? doacao.tipo}
                         </Badge>
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-fg-muted">
                         {doacao.forma
-                          ? (ROTULO_FORMA_PAGAMENTO[doacao.forma] ?? doacao.forma)
+                          ? (rotuloFormaPagamento[doacao.forma] ?? doacao.forma)
                           : "—"}
                       </TableCell>
                       <TableCell className="whitespace-nowrap font-bold text-fg tabular">
@@ -217,7 +199,7 @@ export default async function PaginaDoacoes({
                       </TableCell>
                       <TableCell>
                         <Badge variante={VARIANTE_STATUS[doacao.status] ?? "neutro"}>
-                          {ROTULO_STATUS_DOACAO[doacao.status] ?? doacao.status}
+                          {rotuloStatusDoacao[doacao.status] ?? doacao.status}
                         </Badge>
                       </TableCell>
                       <TableCell>

@@ -22,3 +22,18 @@ export function primeiroValor(valor: string | string[] | undefined): string {
   if (Array.isArray(valor)) return valor[0] ?? "";
   return valor ?? "";
 }
+
+/**
+ * Converte o FormData em um objeto para o zod.
+ *
+ * As chaves comecadas por "_" sao internas do formulario e nao fazem parte do
+ * schema — por isso ficam de fora.
+ */
+export function dadosDoFormulario(formData: FormData): Record<string, unknown> {
+  const saida: Record<string, unknown> = {};
+  for (const [chave, valor] of formData.entries()) {
+    if (chave.startsWith("_")) continue;
+    saida[chave] = valor;
+  }
+  return saida;
+}

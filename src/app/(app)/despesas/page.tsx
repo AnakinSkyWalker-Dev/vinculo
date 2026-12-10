@@ -18,10 +18,13 @@ import {
 } from "@/components/ui/table";
 import { AcoesDespesa } from "./components/acoes-despesa";
 import { CartaoKpi } from "@/components/comuns/cartao-kpi";
+import { CabecalhoPagina } from "@/components/comuns/cabecalho-pagina";
 import { DialogoDespesa } from "./components/dialogo-despesa";
 import { FiltrosDespesas } from "./components/filtros-despesas";
 import { GraficoDespesas } from "./components/grafico-despesas";
-import { ROTULO_CATEGORIA, ROTULO_FORMA_PAGAMENTO, ROTULO_STATUS_DESPESA } from "@/lib/rotulos";
+import { today } from "@/lib/db/client";
+import { primeiroValor } from "@/lib/formularios";
+import { rotuloCategoriaDespesa, rotuloFormaPagamento, rotuloStatusDespesa } from "@/lib/validacao";
 
 export const metadata: Metadata = { title: "Despesas" };
 
@@ -47,18 +50,7 @@ const VARIANTE_CATEGORIA: Record<string, VarianteBadge> = {
   outros: "neutro",
 };
 
-function primeiro(valor: string | string[] | undefined): string {
-  if (Array.isArray(valor)) return valor[0] ?? "";
-  return valor ?? "";
-}
 
-/** Data local no formato AAAA-MM-DD (evita deslocamento de fuso do UTC). */
-function hojeLocal(): string {
-  const agora = new Date();
-  const mes = String(agora.getMonth() + 1).padStart(2, "0");
-  const dia = String(agora.getDate()).padStart(2, "0");
-  return `${agora.getFullYear()}-${mes}-${dia}`;
-}
 
 export default async function PaginaDespesas({
   searchParams,
@@ -74,11 +66,11 @@ export default async function PaginaDespesas({
 
   const sp = await searchParams;
 
-  const q = primeiro(sp.q).trim();
-  const categoria = primeiro(sp.categoria) || "todos";
-  const status = primeiro(sp.status) || "todos";
-  const dataInicio = primeiro(sp.dataInicio);
-  const dataFim = primeiro(sp.dataFim);
+  const q = primeiroValor(sp.q).trim();
+  const categoria = primeiroValor(sp.categoria) || "todos";
+  const status = primeiroValor(sp.status) || "todos";
+  const dataInicio = primeiroValor(sp.dataInicio);
+  const dataFim = primeiroValor(sp.dataFim);
   const inicio = dataInicio || DATA_MIN;
   const fim = dataFim || DATA_MAX;
   const periodoAtivo = Boolean(dataInicio || dataFim);
@@ -89,7 +81,7 @@ export default async function PaginaDespesas({
   const porCategoria = await despesasPorCategoria(inicio, fim);
 
   const dadosGrafico = porCategoria.map((item) => ({
-    rotulo: ROTULO_CATEGORIA[item.categoria] ?? item.categoria,
+    rotulo: rotuloCategoriaDespesa[item.categoria] ?? item.categoria,
     valor: item.total,
     quantidade: item.quantidade,
   }));
@@ -98,21 +90,11 @@ export default async function PaginaDespesas({
 
   return (
     <>
-      <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-balance text-2xl font-extrabold tracking-tight text-fg lg:text-[28px]">
-            Despesas
-          </h1>
-          <p className="mt-1.5 max-w-3xl text-pretty text-sm leading-relaxed text-fg-muted">
-            Registro das saídas de recursos da instituição, com baixa por pagamento e
-            anulação auditadas. A contabilidade financeira oficial permanece a cargo da
-            administração da APAE de Manoel Ribas.
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <DialogoDespesa dataPadrao={hojeLocal()} />
-        </div>
-      </header>
+      <CabecalhoPagina
+        titulo="Despesas"
+        descricao="Registro das saídas de recursos da instituição, com baixa por pagamento e anulação auditadas. A contabilidade financeira oficial permanece a cargo da administração da APAE de Manoel Ribas."
+        acoes={<DialogoDespesa dataPadrao={today()} />}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <CartaoKpi
@@ -207,7 +189,7 @@ export default async function PaginaDespesas({
                       <TableCell className="font-semibold text-fg">{despesa.descricao}</TableCell>
                       <TableCell>
                         <Badge variante={VARIANTE_CATEGORIA[despesa.categoria] ?? "neutro"}>
-                          {ROTULO_CATEGORIA[despesa.categoria] ?? despesa.categoria}
+                          {rotuloCategoriaDespesa[despesa.categoria] ?? despesa.categoria}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-fg-muted">
@@ -215,7 +197,7 @@ export default async function PaginaDespesas({
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-fg-muted">
                         {despesa.forma_pagamento
-                          ? (ROTULO_FORMA_PAGAMENTO[despesa.forma_pagamento] ?? despesa.forma_pagamento)
+                          ? (rotuloFormaPagamento[despesa.forma_pagamento] ?? despesa.forma_pagamento)
                           : "—"}
                       </TableCell>
                       <TableCell className="whitespace-nowrap font-bold text-fg tabular">
@@ -223,7 +205,7 @@ export default async function PaginaDespesas({
                       </TableCell>
                       <TableCell>
                         <Badge variante={VARIANTE_STATUS[despesa.status] ?? "neutro"}>
-                          {ROTULO_STATUS_DESPESA[despesa.status] ?? despesa.status}
+                          {rotuloStatusDespesa[despesa.status] ?? despesa.status}
                         </Badge>
                       </TableCell>
                       <TableCell>

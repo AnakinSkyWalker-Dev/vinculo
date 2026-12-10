@@ -13,7 +13,9 @@ export function CartaoQrFamilia({
   const { corpo, definirCorpo } = useComunicacao();
 
   return (
-    <Card>
+    // `min-w-0`: sem isso, a largura intrinseca do <select> (o texto da opção
+    // mais longa) estica a coluna da grade e a página vaza na horizontal.
+    <Card className="min-w-0">
       <CardHeader>
         <div>
           <CardTitle>QR Code para a família</CardTitle>

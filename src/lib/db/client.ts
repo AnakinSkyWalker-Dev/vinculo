@@ -217,23 +217,6 @@ export async function driverDoBanco(): Promise<DriverBanco | "indisponivel"> {
   }
 }
 
-/**
- * Caminho absoluto do arquivo do banco em uso.
- *
- * Vazio no PostgreSQL, onde nao existe arquivo: os dados vivem no servidor.
- */
-export async function getDbPath(): Promise<string> {
-  const globalRef = globalThis as GlobalComBanco;
-  if (globalRef.__vinculoCandidato) return globalRef.__vinculoCandidato.caminho;
-  if (DATABASE_URL) return "";
-  try {
-    const atual = await banco();
-    return atual instanceof BancoSqlite ? atual.candidato.caminho : "";
-  } catch {
-    return "";
-  }
-}
-
 /** Data/hora local em formato ISO curto (YYYY-MM-DD), usada em toda a base. */
 export function today(): string {
   return new Date().toLocaleDateString("sv-SE");

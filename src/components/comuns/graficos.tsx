@@ -13,14 +13,16 @@ import {
   LineChart,
   Line,
 } from "recharts";
-import { formatarMoeda } from "@/lib/utils";
+import { formatarMoeda, formatarNumero } from "@/lib/utils";
 
-const EIXO = {
+/** Estilo dos eixos: tamanho e cor das legendas dos graficos. */
+export const EIXO = {
   fontSize: 11,
   fill: "var(--color-fg-subtle)",
 } as const;
 
-const DICA = {
+/** Estilo da dica (tooltip) que aparece ao passar o cursor no grafico. */
+export const DICA = {
   contentStyle: {
     borderRadius: 12,
     border: "1px solid var(--color-line)",
@@ -30,6 +32,32 @@ const DICA = {
   },
   labelStyle: { fontWeight: 700, marginBottom: 4 },
 } as const;
+
+/**
+ * Lista textual que acompanha os graficos.
+ *
+ * Traz os mesmos numeros do grafico em texto — rotulo, quantidade e valor —
+ * para quem nao consegue ler o grafico e para o leitor de tela.
+ */
+export function ListaPontos({
+  pontos,
+}: {
+  pontos: { rotulo: string; valor: number; quantidade: number }[];
+}) {
+  return (
+    <ul className="mt-4 space-y-2 border-t border-line pt-4">
+      {pontos.map((ponto) => (
+        <li key={ponto.rotulo} className="flex items-center justify-between gap-3 text-sm">
+          <span className="min-w-0 truncate text-fg-muted">
+            {ponto.rotulo}
+            <span className="ml-1 text-xs text-fg-subtle">({formatarNumero(ponto.quantidade)})</span>
+          </span>
+          <span className="shrink-0 font-semibold text-fg tabular">{formatarMoeda(ponto.valor)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /**
  * Detecta telas estreitas (celular em campo).

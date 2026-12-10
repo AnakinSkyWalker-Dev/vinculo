@@ -14,7 +14,7 @@ import {
 import { CabecalhoPagina } from "@/components/comuns/cabecalho-pagina";
 import { AcessoNegado } from "@/components/comuns/acesso-negado";
 import { usuarioComPermissao } from "@/lib/auth";
-import { CartaoResumo } from "@/components/comuns/cartao-resumo";
+import { CartaoKpi } from "@/components/comuns/cartao-kpi";
 import { listarAtendidos, listarDocumentos } from "@/lib/consultas/pessoas";
 import { formatarData } from "@/lib/utils";
 import { BadgeEntidade } from "@/components/comuns/badges";
@@ -65,28 +65,28 @@ export default async function PaginaDocumentos({
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <CartaoResumo
+        <CartaoKpi
           rotulo="Documentos registrados"
           valor={documentos.length}
           detalhe="Referências cadastradas no sistema"
           icone={FileText}
           tom="marca"
         />
-        <CartaoResumo
+        <CartaoKpi
           rotulo="Com arquivo vinculado"
           valor={comArquivo}
           detalhe="Referências com endereço no repositório oficial"
           icone={FolderLock}
           tom="teal"
         />
-        <CartaoResumo
+        <CartaoKpi
           rotulo="Vinculados a atendidos"
           valor={vinculados}
           detalhe="Documentos attachados à ficha de um atendido"
           icone={ShieldCheck}
           tom="neutro"
         />
-        <CartaoResumo
+        <CartaoKpi
           rotulo="Entidades atendidas"
           valor={new Set(documentos.map((documento) => documento.entidade_tipo)).size}
           detalhe="Tipos de registro com documentos"

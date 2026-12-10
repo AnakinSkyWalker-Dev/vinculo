@@ -14,7 +14,7 @@ import {
 import { CabecalhoPagina } from "@/components/comuns/cabecalho-pagina";
 import { AcessoNegado } from "@/components/comuns/acesso-negado";
 import { usuarioComPermissao } from "@/lib/auth";
-import { CartaoResumo } from "@/components/comuns/cartao-resumo";
+import { CartaoKpi } from "@/components/comuns/cartao-kpi";
 import { listarAtendimentos, listarAtendidos } from "@/lib/consultas/pessoas";
 import { today } from "@/lib/db/client";
 import { formatarData, normalizar } from "@/lib/utils";
@@ -84,28 +84,28 @@ export default async function PaginaAtendimentos({
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <CartaoResumo
+        <CartaoKpi
           rotulo="Atendimentos no período"
           valor={total}
           detalhe={`De ${formatarData(dataInicio)} a ${formatarData(dataFim)}`}
           icone={ClipboardList}
           tom="marca"
         />
-        <CartaoResumo
+        <CartaoKpi
           rotulo="Realizados"
           valor={realizados}
           detalhe="Atendimentos concluídos"
           icone={CalendarCheck}
           tom="teal"
         />
-        <CartaoResumo
+        <CartaoKpi
           rotulo="Agendados"
           valor={agendados}
           detalhe="Compromissos ainda não realizados"
           icone={CalendarClock}
           tom="neutro"
         />
-        <CartaoResumo
+        <CartaoKpi
           rotulo="Faltas"
           valor={faltas}
           detalhe="Comparecimento não realizado"

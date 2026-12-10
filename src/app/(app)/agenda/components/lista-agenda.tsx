@@ -10,7 +10,8 @@ import {
   rotuloTipoAtendimento,
   rotuloTipoEvento,
 } from "@/lib/validacao";
-import { Badge, type VarianteBadge } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
+import { varianteStatusAtendimento } from "@/components/comuns/badges";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -22,12 +23,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { ItemAgenda } from "./tipos";
-
-function varianteStatusAtendimento(status: string | null): VarianteBadge {
-  if (status === "realizado") return "sucesso";
-  if (status === "cancelado" || status === "faltou") return "perigo";
-  return "neutro";
-}
 
 export function ListaAgenda({ itens }: { itens: ItemAgenda[] }) {
   const [pendente, iniciar] = React.useTransition();

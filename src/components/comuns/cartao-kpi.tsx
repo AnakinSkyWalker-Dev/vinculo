@@ -13,13 +13,22 @@ const TONS: Record<TomKpi, string> = {
   sucesso: "bg-success-bg text-success",
 };
 
-/** Cartao de indicador com icone, valor, rotulo e faixa opcional. */
+/**
+ * Cartao de indicador.
+ *
+ * Antes cada modulo tinha o seu: `CartaoKpi`, `CartaoResumo` e
+ * `CartaoIndicador` repetiam o mesmo mapa de cores e o mesmo markup. Aqui
+ * existe um cartao so, com as tres variacoes que as telas usavam:
+ * faixa de variacao (painel), conteudo extra (rodape) e numero em destaque.
+ */
 export function CartaoKpi({
   rotulo,
   valor,
   detalhe,
   icone: Icone,
   tom = "marca",
+  variacao,
+  tamanho = "md",
   className,
   children,
 }: {
@@ -28,7 +37,12 @@ export function CartaoKpi({
   detalhe?: string;
   icone?: React.ComponentType<{ className?: string }>;
   tom?: TomKpi;
+  /** Faixa verde/vermelha de comparacao com a linha de base. */
+  variacao?: { valor: number; positivo: boolean; sufixo?: string } | null;
+  /** "lg" usa numero maior — usado nas telas de indicador. */
+  tamanho?: "md" | "lg";
   className?: string;
+  /** Conteudo do rodape do cartao. */
   children?: React.ReactNode;
 }) {
   return (
@@ -36,8 +50,17 @@ export function CartaoKpi({
       <div className="flex items-start justify-between gap-3 p-5">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">{rotulo}</p>
-          <p className="mt-2 text-2xl font-extrabold tracking-tight text-fg tabular">{valor}</p>
-          {detalhe && <p className="mt-1 text-xs text-fg-muted">{detalhe}</p>}
+          <p
+            className={cn(
+              "mt-2 font-extrabold tracking-tight text-fg tabular",
+              tamanho === "lg" ? "text-3xl" : "text-2xl",
+            )}
+          >
+            {valor}
+          </p>
+          {/* `line-clamp` em vez de `truncate`: o nowrap do truncate vira a
+              largura minima do cartao e estica a grade no celular. */}
+          {detalhe && <p className="mt-1 line-clamp-2 text-xs text-fg-muted">{detalhe}</p>}
         </div>
         {Icone && (
           <span
@@ -50,7 +73,23 @@ export function CartaoKpi({
           </span>
         )}
       </div>
-      {children}
+
+      {variacao ? (
+        <div
+          className={cn(
+            "flex items-center gap-1.5 border-t px-5 py-2.5 text-xs font-semibold",
+            variacao.positivo
+              ? "border-success/20 bg-success-bg text-success"
+              : "border-danger/20 bg-danger-bg text-danger",
+          )}
+        >
+          {variacao.valor > 0 ? "+" : ""}
+          {variacao.valor}
+          {variacao.sufixo ?? ""} vs. linha de base
+        </div>
+      ) : (
+        children
+      )}
     </Card>
   );
 }

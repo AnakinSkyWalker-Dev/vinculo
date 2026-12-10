@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Filter, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
-import { ROTULO_STATUS_DOACAO, ROTULO_TIPO_DOACAO } from "@/lib/rotulos";
+import { rotuloStatusDoacao, rotuloTipoDoacao } from "@/lib/validacao";
 
 export interface ValoresFiltroDoacao {
   q: string;
@@ -42,7 +42,7 @@ export function FiltrosDoacoes({ valores }: { valores: ValoresFiltroDoacao }) {
         <Field label="Tipo" htmlFor="filtro-tipo">
           <Select id="filtro-tipo" name="tipo" defaultValue={valores.tipo}>
             <option value="todos">Todos</option>
-            {Object.entries(ROTULO_TIPO_DOACAO).map(([valor, rotulo]) => (
+            {Object.entries(rotuloTipoDoacao).map(([valor, rotulo]) => (
               <option key={valor} value={valor}>
                 {rotulo}
               </option>
@@ -53,7 +53,7 @@ export function FiltrosDoacoes({ valores }: { valores: ValoresFiltroDoacao }) {
         <Field label="Status" htmlFor="filtro-status">
           <Select id="filtro-status" name="status" defaultValue={valores.status}>
             <option value="todos">Todos</option>
-            {Object.entries(ROTULO_STATUS_DOACAO).map(([valor, rotulo]) => (
+            {Object.entries(rotuloStatusDoacao).map(([valor, rotulo]) => (
               <option key={valor} value={valor}>
                 {rotulo}
               </option>

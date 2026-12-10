@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Filter, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
-import { ROTULO_CATEGORIA, ROTULO_STATUS_DESPESA } from "@/lib/rotulos";
+import { rotuloCategoriaDespesa, rotuloStatusDespesa } from "@/lib/validacao";
 
 export interface ValoresFiltroDespesa {
   q: string;
@@ -42,7 +42,7 @@ export function FiltrosDespesas({ valores }: { valores: ValoresFiltroDespesa }) 
         <Field label="Categoria" htmlFor="filtro-categoria">
           <Select id="filtro-categoria" name="categoria" defaultValue={valores.categoria}>
             <option value="todos">Todas</option>
-            {Object.entries(ROTULO_CATEGORIA).map(([valor, rotulo]) => (
+            {Object.entries(rotuloCategoriaDespesa).map(([valor, rotulo]) => (
               <option key={valor} value={valor}>
                 {rotulo}
               </option>
@@ -53,7 +53,7 @@ export function FiltrosDespesas({ valores }: { valores: ValoresFiltroDespesa }) 
         <Field label="Status" htmlFor="filtro-status">
           <Select id="filtro-status" name="status" defaultValue={valores.status}>
             <option value="todos">Todos</option>
-            {Object.entries(ROTULO_STATUS_DESPESA).map(([valor, rotulo]) => (
+            {Object.entries(rotuloStatusDespesa).map(([valor, rotulo]) => (
               <option key={valor} value={valor}>
                 {rotulo}
               </option>

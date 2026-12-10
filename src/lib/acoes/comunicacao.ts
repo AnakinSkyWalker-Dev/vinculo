@@ -10,15 +10,7 @@ import {
   erroDeValidacao,
   type ResultadoAcao,
 } from "@/lib/validacao";
-
-function dados(formData: FormData): Record<string, unknown> {
-  const saida: Record<string, unknown> = {};
-  for (const [chave, valor] of formData.entries()) {
-    if (chave.startsWith("_")) continue;
-    saida[chave] = valor;
-  }
-  return saida;
-}
+import { dadosDoFormulario } from "@/lib/formularios";
 
 /* -------------------------------------------------------------------------- */
 /* Agenda                                                                       */
@@ -31,7 +23,7 @@ export async function salvarEvento(
   const permissao = await verificarPermissao("agenda:editar");
   if (!permissao.ok) return permissao;
   const usuario = permissao.usuario;
-  const validado = schemaEvento.safeParse(dados(formData));
+  const validado = schemaEvento.safeParse(dadosDoFormulario(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
@@ -77,7 +69,7 @@ export async function salvarTemplate(
   const permissao = await verificarPermissao("comunicacao:editar");
   if (!permissao.ok) return permissao;
   const usuario = permissao.usuario;
-  const validado = schemaTemplate.safeParse(dados(formData));
+  const validado = schemaTemplate.safeParse(dadosDoFormulario(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
@@ -126,7 +118,7 @@ export async function salvarComunicacao(
     }
   }
 
-  const base = dados(formData);
+  const base = dadosDoFormulario(formData);
   delete base.responsavel_ids;
 
   const validado = schemaComunicacao.safeParse({ ...base, responsavel_ids: ids });

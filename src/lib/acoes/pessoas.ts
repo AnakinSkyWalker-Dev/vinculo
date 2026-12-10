@@ -11,15 +11,7 @@ import {
   type ResultadoAcao,
 } from "@/lib/validacao";
 import { gerarCodigo } from "@/lib/utils";
-
-function dados(formData: FormData): Record<string, unknown> {
-  const saida: Record<string, unknown> = {};
-  for (const [chave, valor] of formData.entries()) {
-    if (chave.startsWith("_")) continue;
-    saida[chave] = valor;
-  }
-  return saida;
-}
+import { dadosDoFormulario } from "@/lib/formularios";
 
 /* -------------------------------------------------------------------------- */
 /* Atendidos                                                                   */
@@ -32,7 +24,7 @@ export async function salvarAtendido(
   const permissao = await verificarPermissao("atendidos:editar");
   if (!permissao.ok) return permissao;
   const usuario = permissao.usuario;
-  const validado = schemaAtendido.safeParse(dados(formData));
+  const validado = schemaAtendido.safeParse(dadosDoFormulario(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
@@ -78,7 +70,7 @@ export async function atualizarAtendido(
   const permissao = await verificarPermissao("atendidos:editar");
   if (!permissao.ok) return permissao;
   const usuario = permissao.usuario;
-  const validado = schemaAtendido.safeParse(dados(formData));
+  const validado = schemaAtendido.safeParse(dadosDoFormulario(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
@@ -136,7 +128,7 @@ export async function salvarAtendimento(
   const permissao = await verificarPermissao("atendimentos:editar");
   if (!permissao.ok) return permissao;
   const usuario = permissao.usuario;
-  const validado = schemaAtendimento.safeParse(dados(formData));
+  const validado = schemaAtendimento.safeParse(dadosDoFormulario(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;
@@ -189,7 +181,7 @@ export async function salvarDocumento(
   const permissao = await verificarPermissao("documentos:editar");
   if (!permissao.ok) return permissao;
   const usuario = permissao.usuario;
-  const validado = schemaDocumento.safeParse(dados(formData));
+  const validado = schemaDocumento.safeParse(dadosDoFormulario(formData));
   if (!validado.success) return erroDeValidacao(validado.error);
 
   const d = validado.data;

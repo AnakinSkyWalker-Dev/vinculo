@@ -15,7 +15,7 @@ import { formatarNumero } from "@/lib/utils";
 import { usuarioComPermissao, usuarioPode } from "@/lib/auth";
 import { AcessoNegado } from "@/components/comuns/acesso-negado";
 import type { Destinatario } from "@/lib/consultas/comunicacao";
-import { CartaoIndicador } from "./components/cartao-indicador";
+import { CartaoKpi } from "@/components/comuns/cartao-kpi";
 import { CartaoQrFamilia } from "./components/cartao-qr-familia";
 import { ProvedorComunicacao } from "./components/contexto-comunicacao";
 import { DialogoComunicacao } from "./components/dialogo-comunicacao";
@@ -99,26 +99,29 @@ export default async function PaginaComunicacao() {
 
       <div className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <CartaoIndicador
+          <CartaoKpi
             rotulo="Avisos enviados"
             valor={avisosEnviados}
             detalhe="Comunicações efetivamente enviadas às famílias"
             icone={Bell}
             tom="teal"
+            tamanho="lg"
           />
-          <CartaoIndicador
+          <CartaoKpi
             rotulo="Média de alcance das famílias"
             valor={formatarNumero(alcance, 1)}
             detalhe="Responsáveis alcançados por comunicação enviada"
             icone={Users}
             tom="marca"
+            tamanho="lg"
           />
-          <CartaoIndicador
+          <CartaoKpi
             rotulo="Comunicações por canal"
             valor={totalComunicacoes}
             detalhe={detalheCanais}
             icone={MessageSquare}
             tom="ambar"
+            tamanho="lg"
           />
         </div>
 

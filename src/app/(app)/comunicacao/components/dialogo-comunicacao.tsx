@@ -224,8 +224,8 @@ export function DialogoComunicacao({
                             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2"
                           >
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-fg">{modelo.titulo}</p>
-                              <p className="truncate text-xs text-fg-muted">{modelo.conteudo}</p>
+                              <p className="line-clamp-1 text-sm font-semibold text-fg">{modelo.titulo}</p>
+                              <p className="line-clamp-1 text-xs text-fg-muted">{modelo.conteudo}</p>
                             </div>
                             <div className="flex items-center gap-2">
                               <Badge variante="marca">{rotuloCanal[modelo.canal] ?? modelo.canal}</Badge>

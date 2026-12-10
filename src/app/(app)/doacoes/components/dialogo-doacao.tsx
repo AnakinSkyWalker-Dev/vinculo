@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button";
 import { DialogoFormulario } from "@/components/ui/dialogo-formulario";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import {
-  ROTULO_DOADOR_TIPO,
-  ROTULO_FORMA_PAGAMENTO,
-  ROTULO_STATUS_DOACAO,
-  ROTULO_TIPO_DOACAO,
-} from "@/lib/rotulos";
+  rotuloDoadorTipo,
+  rotuloFormaPagamento,
+  rotuloStatusDoacao,
+  rotuloTipoDoacao,
+} from "@/lib/validacao";
 
 /** Dialogo de registro de doacao com validacao campo a campo. */
 export function DialogoDoacao({ dataPadrao }: { dataPadrao: string }) {
@@ -44,7 +44,7 @@ export function DialogoDoacao({ dataPadrao }: { dataPadrao: string }) {
               aria-invalid={erroDoCampo("tipo") ? true : undefined}
               aria-describedby={erroDoCampo("tipo") ? "doacao-tipo-erro" : undefined}
             >
-              {Object.entries(ROTULO_TIPO_DOACAO).map(([valor, rotulo]) => (
+              {Object.entries(rotuloTipoDoacao).map(([valor, rotulo]) => (
                 <option key={valor} value={valor}>
                   {rotulo}
                 </option>
@@ -89,7 +89,7 @@ export function DialogoDoacao({ dataPadrao }: { dataPadrao: string }) {
               defaultValue="pessoa_fisica"
               aria-invalid={erroDoCampo("doador_tipo") ? true : undefined}
             >
-              {Object.entries(ROTULO_DOADOR_TIPO).map(([valor, rotulo]) => (
+              {Object.entries(rotuloDoadorTipo).map(([valor, rotulo]) => (
                 <option key={valor} value={valor}>
                   {rotulo}
                 </option>
@@ -105,7 +105,7 @@ export function DialogoDoacao({ dataPadrao }: { dataPadrao: string }) {
               aria-invalid={erroDoCampo("forma") ? true : undefined}
             >
               <option value="">Não informada</option>
-              {Object.entries(ROTULO_FORMA_PAGAMENTO).map(([valor, rotulo]) => (
+              {Object.entries(rotuloFormaPagamento).map(([valor, rotulo]) => (
                 <option key={valor} value={valor}>
                   {rotulo}
                 </option>
@@ -147,7 +147,7 @@ export function DialogoDoacao({ dataPadrao }: { dataPadrao: string }) {
 
           <Field label="Status" htmlFor="doacao-status" error={erroDoCampo("status")}>
             <Select id="doacao-status" name="status" defaultValue="registrada">
-              {Object.entries(ROTULO_STATUS_DOACAO).map(([valor, rotulo]) => (
+              {Object.entries(rotuloStatusDoacao).map(([valor, rotulo]) => (
                 <option key={valor} value={valor}>
                   {rotulo}
                 </option>
