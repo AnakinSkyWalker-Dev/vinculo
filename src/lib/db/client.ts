@@ -46,7 +46,9 @@ async function criarBanco(): Promise<Banco> {
   if (DATABASE_URL) {
     const postgres = new BancoPostgres(criarExecutorNeon(DATABASE_URL));
     await postgres.inicializar();
-    console.warn("[vinculo] Banco PostgreSQL (Neon) conectado.");
+    // Conectar no Neon e o caminho esperado em producao: e informacao, nao
+    // alerta. So o banco efemero (abaixo) merece `warn`.
+    console.info("[vinculo] Banco PostgreSQL (Neon) conectado.");
     return postgres;
   }
 
@@ -60,7 +62,7 @@ async function criarBanco(): Promise<Banco> {
         "Os dados nao sobrevivem a um novo deploy.",
     );
   } else {
-    console.warn(`[vinculo] Banco aberto em ${candidato.caminho} (${candidato.origem}).`);
+    console.info(`[vinculo] Banco aberto em ${candidato.caminho} (${candidato.origem}).`);
   }
 
   return new BancoSqlite(db, candidato);

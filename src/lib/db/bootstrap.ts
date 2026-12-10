@@ -37,7 +37,7 @@ export async function manutencaoPeriodica(): Promise<void> {
   try {
     const removidas = await limparSessoesExpiradas();
     if (removidas > 0) {
-      console.warn(`[vinculo] ${removidas} sessao(oes) expirada(s) removida(s).`);
+      console.info(`[vinculo] ${removidas} sessao(oes) expirada(s) removida(s).`);
     }
   } catch {
     // A manutencao nunca pode derrubar o login.
@@ -130,10 +130,10 @@ export async function garantirUsuarioInicial(): Promise<{ criado: boolean; email
     // Conflito com um e-mail ja cadastrado: nada foi criado.
     if (resultado.changes === 0) return { criado: false };
 
-    console.warn(`[vinculo] Usuario inicial criado: ${email}`);
+    console.info(`[vinculo] Usuario inicial criado: ${email}`);
     return { criado: true, email };
   } catch (erro) {
-    console.warn(
+    console.error(
       `[vinculo] Nao foi possivel criar o usuario inicial: ${
         erro instanceof Error ? erro.message : "erro desconhecido"
       }`,
