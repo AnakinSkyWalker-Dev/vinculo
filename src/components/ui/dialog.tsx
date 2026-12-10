@@ -67,7 +67,10 @@ DialogContent.displayName = "DialogContent";
 export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("shrink-0 border-b border-line px-4 py-4 pr-12 sm:px-6 sm:pr-14", className)}
+      className={cn(
+        "shrink-0 border-b border-line px-4 pb-3 pt-3 pr-12 sm:px-6 sm:pb-4 sm:pt-4 sm:pr-14",
+        className,
+      )}
       {...props}
     />
   );
@@ -76,7 +79,7 @@ export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLD
 export function DialogBody({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5", className)}
+      className={cn("min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-6 sm:py-5", className)}
       {...props}
     />
   );
@@ -88,14 +91,19 @@ export function DialogBody({ className, ...props }: React.HTMLAttributes<HTMLDiv
  * No celular os botoes empilham e ocupam a largura toda, com a acao principal
  * por ultimo (perto do polegar). A acao principal continua sendo a ultima do
  * DOM para que a ordem visual e a ordem de leitura coincidam.
+ *
+ * O fundo e opaco de proposito: com transparencia, o campo que fica logo
+ * acima do rodape aparece por baixo dele e parece cortado.
  */
 export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        "shrink-0 flex flex-col gap-2 border-t border-line bg-surface-muted/60 px-4 py-3",
+        "shrink-0 flex flex-col gap-2 border-t border-line bg-surface px-4 pt-3",
+        "sombra-rodape pb-[calc(0.75rem+var(--safe-bottom))]",
         "[&>button]:w-full sm:[&>button]:w-auto",
-        "sm:flex-row sm:items-center sm:justify-end sm:gap-3 sm:px-6 sm:py-4",
+        "sm:flex-row sm:items-center sm:justify-end sm:gap-3 sm:px-6 sm:pt-4",
+        "sm:pb-[calc(1rem+var(--safe-bottom))]",
         className,
       )}
       {...props}

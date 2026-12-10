@@ -3,7 +3,10 @@ import { cn } from "@/lib/utils";
 
 export function Table({ className, ...props }: React.TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="w-full overflow-x-auto overscroll-x-contain">
+    // `relative` importa: os textos `sr-only` das celulas sao posicionados de
+    // forma absoluta e, sem um ancora	positionado, escapariam da rolagem e
+    // esticariam a pagina inteira no celular.
+    <div className="relative w-full overflow-x-auto overscroll-x-contain">
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   );

@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
 import { SidebarNav, BarraMobile, DrawerMobile } from "@/components/layout/sidebar";
 import { TopBar } from "@/components/layout/topbar";
+import { useSairDaConta } from "@/components/layout/sair-conta";
+import type { SessaoUsuario } from "@/components/layout/tipos";
 import type { Permissao } from "@/lib/rbac";
 
 export function EstruturaApp({
@@ -14,39 +15,33 @@ export function EstruturaApp({
   children,
 }: {
   permissoes: Permissao[];
-  usuario: { nome: string; email: string; papelRotulo: string };
+  usuario: SessaoUsuario;
   /** Banco em armazenamento temporario: os dados nao sobrevivem a um deploy. */
   ambienteEfemero?: boolean;
   children: React.ReactNode;
 }) {
-  const router = useRouter();
   const [drawerAberto, setDrawerAberto] = React.useState(false);
+  const sair = useSairDaConta();
 
-  async function sair() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    // Limpa o cache do service worker: nenhuma tela do sistema fica
-    // disponivel no aparelho depois do logout.
-    navigator.serviceWorker?.controller?.postMessage({ type: "limpar-cache" });
-    router.push("/login");
-    router.refresh();
-  }
+  // O mesmo menu serve a coluna fixa do desktop e ao drawer do celular.
+  const navegacao = (
+    <SidebarNav
+      permissoes={permissoes}
+      nomeUsuario={usuario.nome}
+      papelRotulo={usuario.papelRotulo}
+      onSair={sair}
+    />
+  );
 
   return (
     <div className="flex min-h-screen bg-canvas">
       {/* Navegacao fixa (desktop) */}
       <aside className="hidden w-[264px] shrink-0 border-r border-line lg:block">
-        <div className="sticky top-0 h-screen">
-          <SidebarNav
-            permissoes={permissoes}
-            nomeUsuario={usuario.nome}
-            papelRotulo={usuario.papelRotulo}
-            onSair={sair}
-          />
-        </div>
+        <div className="sticky top-0 h-screen">{navegacao}</div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <BarraMobile onAbrir={() => setDrawerAberto(true)} />
+        <BarraMobile onAbrir={() => setDrawerAberto(true)} usuario={usuario} />
 
         <TopBar usuario={usuario} />
 
@@ -72,12 +67,7 @@ export function EstruturaApp({
 
       {/* Navegacao em drawer (mobile) */}
       <DrawerMobile aberto={drawerAberto} onFechar={() => setDrawerAberto(false)}>
-        <SidebarNav
-          permissoes={permissoes}
-          nomeUsuario={usuario.nome}
-          papelRotulo={usuario.papelRotulo}
-          onSair={sair}
-        />
+        {navegacao}
       </DrawerMobile>
     </div>
   );

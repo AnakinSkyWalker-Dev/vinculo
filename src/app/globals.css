@@ -277,6 +277,12 @@
     );
   }
 
+  /* Sombra do rodape do dialogo: mostra que o conteudo continua rolavel
+     por baixo dele (no celular, onde os botoes empilham). */
+  .sombra-rodape {
+    box-shadow: 0 -10px 16px -12px color-mix(in oklab, var(--color-ink-950) 45%, transparent);
+  }
+
   .brand-text {
     background-image: linear-gradient(
       120deg,

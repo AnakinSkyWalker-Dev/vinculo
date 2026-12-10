@@ -21,6 +21,9 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Permissao } from "@/lib/rbac";
+import { AvatarPessoa } from "@/components/comuns/badges";
+import { MenuUsuario } from "./menu-usuario";
+import type { SessaoUsuario } from "./tipos";
 
 export interface ItemNav {
   href: string;
@@ -227,14 +230,6 @@ export function SidebarNav({
   papelRotulo: string;
   onSair: () => void;
 }) {
-  const iniciais = nomeUsuario
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0])
-    .join("")
-    .toUpperCase();
-
   return (
     <div className="flex h-full flex-col bg-surface">
       <div className="border-b border-line">
@@ -245,9 +240,7 @@ export function SidebarNav({
 
       <div className="border-t border-line p-3">
         <div className="flex items-center gap-3 rounded-xl bg-surface-muted p-3">
-          <span className="brand-gradient flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white">
-            {iniciais}
-          </span>
+          <AvatarPessoa nome={nomeUsuario} variante="marca" />
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold text-fg">{nomeUsuario}</span>
             <span className="block truncate text-xs text-fg-muted">{papelRotulo}</span>
@@ -267,9 +260,21 @@ export function SidebarNav({
   );
 }
 
-export function BarraMobile({ onAbrir }: { onAbrir: () => void }) {
+/**
+ * Barra superior do celular: navegacao, marca e perfil.
+ *
+ * Fica presa ao topo da tela para que o perfil esteja sempre ao alcance, e
+ * o cartao de acoes abre por baixo da marca, longe das bordas do visor.
+ */
+export function BarraMobile({
+  onAbrir,
+  usuario,
+}: {
+  onAbrir: () => void;
+  usuario: SessaoUsuario;
+}) {
   return (
-    <div className="flex items-center gap-2 border-b border-line bg-surface px-3 pb-2 pt-[calc(0.5rem+var(--safe-top))] lg:hidden">
+    <div className="sticky top-0 z-40 flex items-center gap-2 border-b border-line bg-surface px-3 pb-2 pt-[calc(0.5rem+var(--safe-top))] lg:hidden">
       <button
         type="button"
         onClick={onAbrir}
@@ -279,6 +284,9 @@ export function BarraMobile({ onAbrir }: { onAbrir: () => void }) {
         <Menu className="size-5" />
       </button>
       <Marca compacta />
+      <div className="ml-auto shrink-0">
+        <MenuUsuario usuario={usuario} variante="compacto" />
+      </div>
     </div>
   );
 }
