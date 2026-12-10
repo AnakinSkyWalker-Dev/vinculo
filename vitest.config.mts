@@ -8,6 +8,9 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     globals: true,
+    // O PGlite (PostgreSQL em WASM) leva alguns segundos para subir e, em
+    // paralelo com os outros arquivos, o limite padrao de 5s estoura.
+    testTimeout: 30_000,
   },
   resolve: {
     alias: {
