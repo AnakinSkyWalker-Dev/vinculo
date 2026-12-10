@@ -210,7 +210,7 @@ export default async function PaginaConfiguracoes() {
             </div>
           </CardHeader>
           <CardContent>
-            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[
                 { rotulo: "Atendidos", valor: estatisticas?.atendidos ?? 0 },
                 { rotulo: "Atendimentos", valor: estatisticas?.atendimentos ?? 0 },
@@ -223,7 +223,7 @@ export default async function PaginaConfiguracoes() {
                   key={item.rotulo}
                   className="rounded-xl border border-line bg-surface-muted/60 px-3 py-2.5"
                 >
-                  <dt className="truncate text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+                  <dt className="break-words text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
                     {item.rotulo}
                   </dt>
                   <dd className="mt-0.5 text-xl font-extrabold tracking-tight text-fg tabular">

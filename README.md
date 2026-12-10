@@ -235,6 +235,7 @@ vinculo/
     │   └── offline/         # fallback do PWA
     ├── components/
     │   ├── ui/              # primitivos (button, card, dialog, table, input…)
+    │   │                   # + dialogo-formulario (dialogo com formulario pronto)
     │   ├── layout/          # shell (sidebar, topbar, service worker)
     │   ├── comuns/          # cabeçalho, KPIs, gráficos, acesso negado
     │   └── auth/            # formulário de login

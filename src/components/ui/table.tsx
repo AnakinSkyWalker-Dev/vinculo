@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 export function Table({ className, ...props }: React.TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="w-full overflow-x-auto overscroll-x-contain">
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   );
@@ -37,6 +37,8 @@ export function TableHead({ className, ...props }: React.ThHTMLAttributes<HTMLTa
       scope="col"
       className={cn(
         "h-11 whitespace-nowrap px-4 text-left align-middle text-xs font-bold uppercase tracking-wide text-fg-muted",
+        // Primeira coluna fixa: nome e codigo continuam visiveis na rolagem.
+        "first:sticky first:left-0 first:z-20 first:bg-surface first:shadow-[1px_0_0_var(--color-line)]",
         className,
       )}
       {...props}
@@ -46,7 +48,14 @@ export function TableHead({ className, ...props }: React.ThHTMLAttributes<HTMLTa
 
 export function TableCell({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <td className={cn("px-4 py-3 align-middle text-fg", className)} {...props} />
+    <td
+      className={cn(
+        "px-4 py-3 align-middle text-fg",
+        "first:sticky first:left-0 first:z-10 first:bg-surface first:shadow-[1px_0_0_var(--color-line)]",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 

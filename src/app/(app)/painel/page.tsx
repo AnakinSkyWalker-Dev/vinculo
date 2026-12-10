@@ -277,31 +277,39 @@ export default async function PaginaPainel() {
             ) : (
               <ul className="divide-y divide-line">
                 {agendaDeHoje.slice(0, 7).map((item) => (
-                  <li key={item.id} className="flex items-center gap-3 px-5 py-3">
+                  <li
+                    key={item.id}
+                    className="flex flex-col gap-1.5 px-5 py-3 sm:flex-row sm:items-center sm:gap-3"
+                  >
                     <span className="w-16 shrink-0 text-sm font-bold tabular text-brand-700 dark:text-brand-300">
                       {item.hora}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-fg">{item.titulo}</span>
+                      <span className="block text-sm font-semibold text-fg sm:truncate">
+                        {item.titulo}
+                      </span>
                       {item.local && (
                         <span className="block truncate text-xs text-fg-muted">{item.local}</span>
                       )}
                     </span>
-                    {item.status ? (
-                      <Badge
-                        variante={
-                          item.status === "realizado"
-                            ? "sucesso"
-                            : item.status === "faltou" || item.status === "cancelado"
-                              ? "perigo"
-                              : "neutro"
-                        }
-                      >
-                        {rotuloStatusAtendimento[item.status] ?? item.status}
-                      </Badge>
-                    ) : (
-                      <Badge variante="marca">{item.tipo}</Badge>
-                    )}
+                    {/* No celular o selo fica em uma linha propria. */}
+                    <span className="shrink-0 sm:ml-auto">
+                      {item.status ? (
+                        <Badge
+                          variante={
+                            item.status === "realizado"
+                              ? "sucesso"
+                              : item.status === "faltou" || item.status === "cancelado"
+                                ? "perigo"
+                                : "neutro"
+                          }
+                        >
+                          {rotuloStatusAtendimento[item.status] ?? item.status}
+                        </Badge>
+                      ) : (
+                        <Badge variante="marca">{item.tipo}</Badge>
+                      )}
+                    </span>
                   </li>
                 ))}
               </ul>

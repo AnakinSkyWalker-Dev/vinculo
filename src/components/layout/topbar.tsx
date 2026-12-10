@@ -99,23 +99,27 @@ export function TopBar({ usuario }: { usuario: SessaoUsuario }) {
     .toUpperCase();
 
   return (
-    <header className="glass sticky top-0 z-40 flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 lg:px-8">
+    // O topo acompanha a area segura: quando o cabecalho gruda no topo da
+    // tela, ele para abaixo do recorte da camera do celular.
+    <header className="glass sticky top-[var(--safe-top)] z-40 flex flex-wrap items-center gap-2 border-b border-line px-4 pb-3 pt-3 lg:gap-3 lg:px-8">
       <div className="mr-auto min-w-0">
         <p className="truncate text-sm font-bold text-fg">{usuario.papelRotulo}</p>
         <p className="truncate text-xs text-fg-muted">{usuario.email}</p>
       </div>
 
-      {/* Acessibilidade: preferencias visuais persistentes */}
+      {/* Acessibilidade: preferencias visuais persistentes.
+          No celular o grupo e compacto para caber em uma linha; a funcao
+          continua visivel e nao existe em outro lugar do sistema. */}
       <div
         role="group"
         aria-label="Escala de texto"
-        className="flex items-center gap-1 rounded-lg border border-line bg-surface p-1"
+        className="flex items-center gap-0.5 rounded-lg border border-line bg-surface p-0.5 sm:gap-1 sm:p-1"
       >
         <button
           type="button"
           onClick={() => aplicarEscala("normal")}
           className={cn(
-            "rounded-md px-2 py-1 text-xs font-semibold transition-colors",
+            "inline-flex size-7 items-center justify-center rounded-md text-[11px] font-semibold transition-colors sm:h-auto sm:w-auto sm:px-2 sm:py-1 sm:text-xs",
             escala === "normal" ? "bg-surface text-brand-700 shadow-xs" : "text-fg-subtle hover:text-fg",
           )}
           aria-pressed={escala === "normal"}
@@ -127,7 +131,7 @@ export function TopBar({ usuario }: { usuario: SessaoUsuario }) {
           type="button"
           onClick={() => aplicarEscala("lg")}
           className={cn(
-            "rounded-md px-2 py-1 text-sm font-semibold transition-colors",
+            "inline-flex size-7 items-center justify-center rounded-md text-xs font-semibold transition-colors sm:h-auto sm:w-auto sm:px-2 sm:py-1 sm:text-sm",
             escala === "lg" ? "bg-surface text-brand-700 shadow-xs" : "text-fg-subtle hover:text-fg",
           )}
           aria-pressed={escala === "lg"}
@@ -139,20 +143,22 @@ export function TopBar({ usuario }: { usuario: SessaoUsuario }) {
           type="button"
           onClick={() => aplicarEscala("xl")}
           className={cn(
-            "rounded-md px-2 py-1 text-base font-semibold transition-colors",
+            "inline-flex size-7 items-center justify-center rounded-md transition-colors sm:h-auto sm:w-auto sm:px-2 sm:py-1",
             escala === "xl" ? "bg-surface text-brand-700 shadow-xs" : "text-fg-subtle hover:text-fg",
           )}
           aria-pressed={escala === "xl"}
           aria-label="Ampliar texto mais"
         >
-          <Type className="size-4" />
+          <Type className="size-3.5 sm:size-4" />
         </button>
       </div>
 
+      {/* O tema tambem fica no menu do usuario: no celular o botao fica
+         escondido para o cabecalho caber em uma unica linha. */}
       <button
         type="button"
         onClick={() => aplicarTema(tema === "claro" ? "escuro" : "claro")}
-        className="flex size-10 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+        className="hidden size-10 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg sm:flex"
         aria-label={tema === "claro" ? "Ativar tema escuro" : "Ativar tema claro"}
       >
         {tema === "claro" ? <Moon className="size-5" /> : <Sun className="size-5" />}

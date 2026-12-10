@@ -69,9 +69,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <RegistroServiceWorker />
         <Toaster
-          position="top-right"
+          position="bottom-center"
           richColors
           closeButton
+          // Embaixo do cabecalho: no celular o aviso nao cobre mais o topo.
+          offset={{ bottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }}
+          mobileOffset={{ bottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }}
           toastOptions={{
             classNames: {
               toast: "!rounded-xl !border-line !bg-surface !text-fg !shadow-lg",

@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import {
   ResponsiveContainer,
   BarChart,
@@ -30,10 +31,36 @@ const DICA = {
   labelStyle: { fontWeight: 700, marginBottom: 4 },
 } as const;
 
+/**
+ * Detecta telas estreitas (celular em campo).
+ *
+ * O grafico precisa de menos espaco no eixo Y e uma legenda menor para
+ * caber na largura util do aparelho.
+ */
+function useTelaEstreita(): boolean {
+  const [estreito, setEstreito] = React.useState(false);
+
+  React.useEffect(() => {
+    const consulta = window.matchMedia("(max-width: 640px)");
+    const atualizar = () => setEstreito(consulta.matches);
+    atualizar();
+    consulta.addEventListener("change", atualizar);
+    return () => consulta.removeEventListener("change", atualizar);
+  }, []);
+
+  return estreito;
+}
+
 /** Evolucao mensal de atendimentos (agendados x realizados). */
-export function GraficoAtendimentos({ dados }: { dados: { mes: string; total: number; realizados: number }[] }) {
+export function GraficoAtendimentos({
+  dados,
+}: {
+  dados: { mes: string; total: number; realizados: number }[];
+}) {
+  const estreito = useTelaEstreita();
+
   return (
-    <ResponsiveContainer width="100%" height={260}>
+    <ResponsiveContainer width="100%" height={estreito ? 210 : 260}>
       <BarChart data={dados} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
         <XAxis dataKey="mes" tick={EIXO} axisLine={false} tickLine={false} />
@@ -42,7 +69,7 @@ export function GraficoAtendimentos({ dados }: { dados: { mes: string; total: nu
         <Legend
           iconType="circle"
           iconSize={8}
-          wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
+          wrapperStyle={{ fontSize: estreito ? 10 : 12, paddingTop: 8 }}
         />
         <Bar
           dataKey="total"
@@ -69,8 +96,10 @@ export function GraficoFinanceiro({
 }: {
   dados: { mes: string; entradas: number; saidas: number }[];
 }) {
+  const estreito = useTelaEstreita();
+
   return (
-    <ResponsiveContainer width="100%" height={260}>
+    <ResponsiveContainer width="100%" height={estreito ? 210 : 260}>
       <LineChart data={dados} margin={{ top: 8, right: 8, left: -6, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
         <XAxis dataKey="mes" tick={EIXO} axisLine={false} tickLine={false} />
@@ -86,7 +115,11 @@ export function GraficoFinanceiro({
           {...DICA}
           formatter={(valor) => [formatarMoeda(Number(valor)), ""]}
         />
-        <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+        <Legend
+          iconType="circle"
+          iconSize={8}
+          wrapperStyle={{ fontSize: estreito ? 10 : 12, paddingTop: 8 }}
+        />
         <Line
           type="monotone"
           dataKey="entradas"
@@ -118,17 +151,25 @@ export function GraficoCategorias({
   dados: { rotulo: string; valor: number }[];
   cor?: string;
 }) {
+  const estreito = useTelaEstreita();
+  // No celular o eixo Y ocupa menos espaco para sobrar area de plotagem.
+  const larguraEixo = estreito ? 88 : 130;
+  const altura = Math.max(estreito ? 170 : 200, dados.length * (estreito ? 32 : 42));
+
   return (
-    <ResponsiveContainer width="100%" height={Math.max(200, dados.length * 42)}>
+    <ResponsiveContainer width="100%" height={altura}>
       <BarChart data={dados} layout="vertical" margin={{ top: 4, right: 16, left: 8, bottom: 4 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" horizontal={false} />
         <XAxis type="number" tick={EIXO} axisLine={false} tickLine={false} />
         <YAxis
           type="category"
           dataKey="rotulo"
-          tick={{ ...EIXO, width: 130 }}
+          tick={{ ...EIXO, width: larguraEixo }}
           axisLine={false}
           tickLine={false}
+          tickFormatter={(rotulo: string) =>
+            estreito && rotulo.length > 12 ? `${rotulo.slice(0, 11)}...` : rotulo
+          }
         />
         <Tooltip {...DICA} formatter={(valor) => [formatarMoeda(Number(valor)), ""]} />
         <Bar dataKey="valor" fill={cor} radius={[0, 6, 6, 0]} maxBarSize={22} />

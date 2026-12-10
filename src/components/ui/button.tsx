@@ -24,11 +24,13 @@ const buttonVariants = cva(
         link: "text-brand-600 underline-offset-4 hover:underline dark:text-brand-300",
       },
       size: {
-        sm: "h-9 px-3 text-[13px] rounded-md",
+        // Alvos de toque de 44px no celular (ponteiro grosso); no desktop
+        // com mouse o tamanho visual permanece o mesmo.
+        sm: "h-9 px-3 text-[13px] rounded-md [@media(pointer:coarse)]:h-11",
         md: "h-10 px-4",
         lg: "h-12 px-6 text-[15px] rounded-xl",
-        icon: "size-10 p-0",
-        "icon-sm": "size-9 p-0 rounded-md",
+        icon: "size-10 p-0 [@media(pointer:coarse)]:size-11",
+        "icon-sm": "size-9 p-0 rounded-md [@media(pointer:coarse)]:size-11",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },

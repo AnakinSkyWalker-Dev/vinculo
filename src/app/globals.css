@@ -160,6 +160,13 @@
     border-color: var(--color-line);
   }
 
+  /* Area segura do aparelho: o recorte da camera (topo) e o indicador de
+     gestos (base). Usado no cabecalho, no drawer e nos avisos. */
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
   html {
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;

@@ -7,6 +7,21 @@ import type { ItemAgenda } from "./tipos";
 
 const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
+const MESES = [
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
+];
+
 /** Cores dos chips por tipo de evento (nunca são o único indicador: há rótulo em texto). */
 const ESTILO_CHIP: Record<string, string> = {
   atendimento:
@@ -108,6 +123,16 @@ export function CalendarioMes({
     return mapa;
   }, [itens]);
 
+  // Celular: a grade de 7 colunas nao cabe na tela. A versao mobile lista
+  // os compromissos dia a dia, em uma coluna.
+  const diasComCompromissos = React.useMemo(
+    () =>
+      dias
+        .filter((data) => data.startsWith(chaveMes) && (porDia.get(data)?.length ?? 0) > 0)
+        .map((data) => ({ data, itens: porDia.get(data) ?? [] })),
+    [dias, porDia, chaveMes],
+  );
+
   React.useEffect(() => {
     if (!moverFoco.current) return;
     moverFoco.current = false;
@@ -147,8 +172,66 @@ export function CalendarioMes({
 
   return (
     <div>
-      <div className="overflow-x-auto">
-        <div role="grid" aria-label="Calendário mensal" className="min-w-[42rem]">
+      {/* Celular: lista vertical por dia (a grade de 7 colunas nao cabe). */}
+      <div className="space-y-3 sm:hidden">
+        {diasComCompromissos.length === 0 ? (
+          <p className="rounded-xl border border-line bg-surface-muted/60 px-4 py-6 text-center text-sm text-fg-muted">
+            Nenhum compromisso neste mês.
+          </p>
+        ) : (
+          diasComCompromissos.map(({ data, itens: doDia }) => (
+            <section
+              key={data}
+              className="overflow-hidden rounded-xl border border-line bg-surface"
+            >
+              <header className="flex items-center justify-between gap-2 border-b border-line bg-surface-muted/60 px-3 py-2">
+                <h3 className="text-sm font-bold text-fg">
+                  {DIAS_SEMANA[diaDaSemana(data)]}, {Number(data.slice(-2))} de{" "}
+                  {MESES[mes - 1]}
+                </h3>
+                {data === hoje && (
+                  <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                    Hoje
+                  </span>
+                )}
+              </header>
+              <ul className="divide-y divide-line">
+                {doDia.map((item) => (
+                  <li key={item.chave} className="flex items-start gap-2.5 px-3 py-2.5">
+                    <span className="w-11 shrink-0 text-xs font-semibold tabular text-fg-muted">
+                      {item.hora_inicio ?? ""}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-fg">{item.titulo}</span>
+                      <span className="block text-xs text-fg-subtle">
+                        {rotuloDoItem(item)}
+                        {item.local ? ` — ${item.local}` : ""}
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "mt-1 size-2.5 shrink-0 rounded-full",
+                        COR_POR_TIPO[
+                          item.origem === "atendimento" ? "atendimento" : item.tipo
+                        ] ?? COR_POR_TIPO.evento,
+                      )}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))
+        )}
+      </div>
+
+      {/* Telas maiores: grade mensal de 7 colunas. */}
+      <div className="hidden overflow-x-auto sm:block">
+        <div
+          role="grid"
+          aria-label="Calendário mensal"
+          className="min-w-[42rem] sm:min-w-[38rem] lg:min-w-0"
+        >
           <div className="grid grid-cols-7 border-b border-line" role="row">
             {DIAS_SEMANA.map((dia) => (
               <div
@@ -253,7 +336,7 @@ export function CalendarioMes({
         </li>
       </ul>
 
-      <p className="mt-3 text-xs text-fg-subtle">
+      <p className="mt-3 hidden text-xs text-fg-subtle sm:block">
         Navegação por teclado: setas para mover o foco entre os dias, Home e End para o início e o
         fim da semana.
       </p>

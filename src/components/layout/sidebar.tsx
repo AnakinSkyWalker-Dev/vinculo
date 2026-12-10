@@ -115,10 +115,15 @@ export function Marca({ compacta = false }: { compacta?: boolean }) {
     <Link
       href="/painel"
       aria-label="Vínculo — ir para o painel"
-      className="flex items-center gap-3 px-5 py-5"
+      className={cn("flex items-center gap-3", compacta ? "px-3 py-2" : "px-5 py-5")}
     >
-      <span className="brand-gradient flex size-10 shrink-0 items-center justify-center rounded-xl shadow-sm">
-        <svg viewBox="0 0 512 512" className="size-7" aria-hidden>
+      <span
+        className={cn(
+          "brand-gradient flex shrink-0 items-center justify-center rounded-xl shadow-sm",
+          compacta ? "size-8" : "size-10",
+        )}
+      >
+        <svg viewBox="0 0 512 512" className={compacta ? "size-6" : "size-7"} aria-hidden>
           <path
             d="M136 366 C 118 268, 186 194, 256 194"
             fill="none"
@@ -137,16 +142,18 @@ export function Marca({ compacta = false }: { compacta?: boolean }) {
           <circle cx="256" cy="172" r="26" fill="#4A38D8" />
         </svg>
       </span>
-      {!compacta && (
-        <span className="min-w-0">
-          <span className="block truncate text-[15px] font-extrabold tracking-tight text-fg">
-            Vínculo
-          </span>
+      {/* Na versao compacta o nome continua visivel: a barra mobile e o
+         primeiro contato do usuario com o sistema. */}
+      <span className="min-w-0">
+        <span className="block truncate text-[15px] font-extrabold tracking-tight text-fg">
+          Vínculo
+        </span>
+        {!compacta && (
           <span className="block truncate text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
             APAE Manoel Ribas
           </span>
-        </span>
-      )}
+        )}
+      </span>
     </Link>
   );
 }
@@ -262,11 +269,11 @@ export function SidebarNav({
 
 export function BarraMobile({ onAbrir }: { onAbrir: () => void }) {
   return (
-    <div className="flex items-center gap-3 border-b border-line bg-surface px-4 py-3 lg:hidden">
+    <div className="flex items-center gap-2 border-b border-line bg-surface px-3 pb-2 pt-[calc(0.5rem+var(--safe-top))] lg:hidden">
       <button
         type="button"
         onClick={onAbrir}
-        className="flex size-10 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+        className="flex size-10 shrink-0 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
         aria-label="Abrir menu de navegação"
       >
         <Menu className="size-5" />
@@ -312,13 +319,13 @@ export function DrawerMobile({
         role="dialog"
         aria-modal="true"
         aria-label="Menu de navegação"
-        className="absolute inset-y-0 left-0 w-[280px] max-w-[85vw] bg-surface shadow-xl"
+        className="absolute inset-y-0 left-0 w-[280px] max-w-[85vw] bg-surface shadow-xl pb-[var(--safe-bottom)]"
       >
-        <div className="flex justify-end border-b border-line p-3">
+        <div className="flex justify-end border-b border-line px-3 pb-3 pt-[calc(0.75rem+var(--safe-top))]">
           <button
             type="button"
             onClick={onFechar}
-            className="flex size-9 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
+            className="flex size-10 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg"
             aria-label="Fechar menu"
           >
             <X className="size-5" />
