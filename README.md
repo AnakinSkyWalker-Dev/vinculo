@@ -9,6 +9,10 @@ realizado com a instituição.
 > substitui prontuário clínico, sistemas oficiais do SUS (CNES), a contabilidade
 > formal da instituição nem decisões técnico-profissionais da equipe.
 
+**Relatório do projeto.** O relatório de execução do PIESC 2026 — diagnóstico,
+plano de ação, resultados do piloto e evidências — está em
+[`docs/Relatorio-PIESC-2026-Vinculo.docx`](docs/Relatorio-PIESC-2026-Vinculo.docx).
+
 ---
 
 ## 1. Problemas diagnosticados e como o sistema os resolve
