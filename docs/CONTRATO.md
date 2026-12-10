@@ -183,8 +183,10 @@ Erros por campo vêm em `estado.campos?.[nomeDoCampo]`.
   a primeira coluna fica fixa (`sticky`) para as ações continuarem ao alcance.
 - Grade de KPIs: `grid gap-4 sm:grid-cols-2 xl:grid-cols-4`.
 - Formulários: `grid gap-4 sm:grid-cols-2`.
-- Diálogos: `max-h-[92dvh]`, corpo rolável, rodape sempre visível; no celular
-  os botões do rodapé empilham e ocupam a largura toda.
+- Diálogos: `max-h-[calc(100dvh-1rem)]`, corpo rolável, rodapé sempre visível.
+  No celular os botões do rodapé ficam **lado a lado** ocupando a largura toda:
+  empilhados eles consumiam metade da altura da tela e o formulário acabava
+  cortado. A ação principal continua sendo a última do DOM.
 - O rodapé do diálogo tem fundo **opaco** e sombra (`sombra-rodape`): com
   transparência, o campo que fica logo acima dele aparece por baixo e parece
   cortado.

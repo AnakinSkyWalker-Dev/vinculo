@@ -151,7 +151,7 @@ export const DialogoFormulario = React.forwardRef<
 
         {/* O formulario e o container flex: o corpo rola e o rodape fica fixo. */}
         <form ref={formRef} action={submeter} className="flex min-h-0 flex-1 flex-col">
-          <DialogBody className="space-y-4">
+          <DialogBody className="space-y-3">
             <AlertaErro erro={erro} />
             {typeof children === "function" ? children(contexto) : children}
           </DialogBody>

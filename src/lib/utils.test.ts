@@ -47,6 +47,12 @@ describe("iniciais", () => {
     expect(iniciais("  Joao   Pedro  ")).toBe("JP");
   });
 
+  it("ignora palavras que nao comecam por letra", () => {
+    // Nome criado pelo bootstrap: as iniciais precisam ser "DI", nao "D(".
+    expect(iniciais("Direção (inicial)")).toBe("DI");
+    expect(iniciais("Direção")).toBe("DI");
+  });
+
   it("devolve interrogacao para entrada vazia", () => {
     expect(iniciais("   ")).toBe("?");
   });

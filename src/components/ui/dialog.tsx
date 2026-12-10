@@ -42,7 +42,10 @@ export const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 flex max-h-[92dvh] w-[calc(100%-1rem)] -translate-x-1/2 -translate-y-1/2 flex-col",
+          // No celular o dialogo ocupa praticamente toda a tela: sobra o que
+          // importa para o formulario aparecer inteiro, sem a barra do
+          // navegador comendo espaco util.
+          "fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] -translate-x-1/2 -translate-y-1/2 flex-col",
           "overflow-hidden rounded-2xl border border-line bg-surface shadow-xl",
           "overscroll-contain sm:w-[calc(100%-2rem)]",
           "data-[state=open]:animate-[rise_0.28s_cubic-bezier(0.22,1,0.36,1)]",
@@ -88,9 +91,10 @@ export function DialogBody({ className, ...props }: React.HTMLAttributes<HTMLDiv
 /**
  * Rodape do dialogo.
  *
- * No celular os botoes empilham e ocupam a largura toda, com a acao principal
- * por ultimo (perto do polegar). A acao principal continua sendo a ultima do
- * DOM para que a ordem visual e a ordem de leitura coincidam.
+ * No celular os botoes ficam lado a lado, ocupando a largura toda: empilhados
+ * eles consumiam metade da altura da tela e o formulario acabava cortado. A
+ * acao principal continua sendo a ultima do DOM — a ordem visual e a ordem de
+ * leitura coincidem.
  *
  * O fundo e opaco de proposito: com transparencia, o campo que fica logo
  * acima do rodape aparece por baixo dele e parece cortado.
@@ -99,11 +103,11 @@ export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLD
   return (
     <div
       className={cn(
-        "shrink-0 flex flex-col gap-2 border-t border-line bg-surface px-4 pt-3",
+        "shrink-0 flex flex-row items-center gap-2 border-t border-line bg-surface px-4 pt-3",
         "sombra-rodape pb-[calc(0.75rem+var(--safe-bottom))]",
-        "[&>button]:w-full sm:[&>button]:w-auto",
-        "sm:flex-row sm:items-center sm:justify-end sm:gap-3 sm:px-6 sm:pt-4",
-        "sm:pb-[calc(1rem+var(--safe-bottom))]",
+        "[&>button]:min-w-0 [&>button]:flex-1",
+        "sm:justify-end sm:gap-3 sm:px-6 sm:pt-4 sm:pb-[calc(1rem+var(--safe-bottom))]",
+        "sm:[&>button]:w-auto sm:[&>button]:flex-none",
         className,
       )}
       {...props}
@@ -117,7 +121,7 @@ export const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-lg font-bold tracking-tight text-fg", className)}
+    className={cn("text-base font-bold tracking-tight text-fg sm:text-lg", className)}
     {...props}
   />
 ));

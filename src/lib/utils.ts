@@ -43,9 +43,17 @@ export function formatarDataHora(iso: string | null | undefined): string {
   });
 }
 
-/** Converte o nome completo para as iniciais usadas nos avatares. */
+/**
+ * Converte o nome completo para as iniciais usadas nos avatares.
+ *
+ * Ignora palavras que nao comecam por letra — o usuario administrativo inicial
+ * se chama "Direção (inicial)" e as iniciais precisam ser "DI", nao "D(".
+ */
 export function iniciais(nome: string): string {
-  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  const partes = nome
+    .trim()
+    .split(/\s+/)
+    .filter((parte) => /^[A-Za-zÀ-ÿ]/.test(parte));
   if (partes.length === 0) return "?";
   if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
   return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();

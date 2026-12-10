@@ -121,7 +121,7 @@ export async function garantirUsuarioInicial(): Promise<{ criado: boolean; email
       `INSERT INTO usuarios (nome, email, senha_hash, papel, ativo, criado_em)
        VALUES (?, ?, ?, 'direcao', 1, ?)
        ON CONFLICT (email) DO NOTHING`,
-      "Direção (inicial)",
+      "Direção",
       email,
       hashSenha,
       now(),
