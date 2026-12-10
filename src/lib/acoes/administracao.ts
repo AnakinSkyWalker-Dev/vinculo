@@ -227,7 +227,15 @@ export async function gerarBackup(): Promise<ResultadoAcao> {
     return { ok: false, erro: resultado.erro };
   }
 
-  await registrarAuditoria(atual, "gerou backup", "backup", null, resultado.arquivo);
+  const { backup } = resultado;
+  await registrarAuditoria(atual, "gerou backup", "backup", null, backup.arquivo);
   revalidatePath("/configuracoes");
-  return { ok: true, mensagem: `Backup gerado: ${resultado.arquivo}` };
+
+  return {
+    ok: true,
+    mensagem: backup.caminho
+      ? `Backup gerado: ${backup.arquivo}`
+      : `Backup gerado: ${backup.arquivo}. O arquivo foi baixado para o seu dispositivo.`,
+    download: { nome: backup.arquivo, tipo: backup.tipo, conteudo: backup.conteudo },
+  };
 }

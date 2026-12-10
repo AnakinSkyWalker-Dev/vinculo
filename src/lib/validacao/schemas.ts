@@ -185,9 +185,24 @@ export const schemaUsuario = z.object({
   ativo: z.coerce.boolean().default(true),
 });
 
+/**
+ * Arquivo que o navegador deve baixar.
+ *
+ * Usado pela copia de seguranca: o arquivo e entregue ao cliente em base64,
+ * porque em ambiente hospedado nao ha disco para gravá-lo.
+ */
+export interface DownloadAcao {
+  /** Nome sugerido do arquivo. */
+  nome: string;
+  /** Tipo do arquivo (MIME). */
+  tipo: string;
+  /** Conteudo do arquivo em base64. */
+  conteudo: string;
+}
+
 /** Resultado padronizado das Server Actions. */
 export type ResultadoAcao =
-  | { ok: true; mensagem?: string }
+  | { ok: true; mensagem?: string; download?: DownloadAcao }
   | { ok: false; erro: string; campos?: Record<string, string> };
 
 export function erroDeValidacao(erro: z.ZodError): ResultadoAcao {
